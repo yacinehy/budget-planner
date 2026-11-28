@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Le badge de dev de Next masquait le bas de l'écran.
+  devIndicators: false,
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

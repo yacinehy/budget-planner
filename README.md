@@ -1,7 +1,19 @@
 # Reste à vivre
 
-Planificateur de budget mensuel : revenus, charges, imprévus, bons d'achat, wishlist et simulation.
+Planificateur de budget mensuel : ce qu'il me reste à vivre ce mois-ci, après revenus, charges, dépenses, épargne et envies.
 Voir `CLAUDE.md` pour le cahier des charges.
+
+## Les écrans
+
+- **Accueil** : le reste à vivre, les chiffres clés, où part l'argent, les 6 prochains mois, les derniers mouvements.
+- **Mouvements** : dépenses et rentrées ponctuelles, comparées à la provision du mois.
+- **Budget** : revenus, charges fixes, pockets du mois et jour de paie.
+- **Épargne** : relevés, virements mensuels et courbe projetée.
+- **Envies** : wishlist, simulation en direct et bons d'achat.
+
+Le bouton « + Ajouter » note une dépense ou une rentrée depuis n'importe quel écran. La calculette libre (`/calculette`) est en pied de page.
+
+Avec un jour de paie réglé (par exemple le 25), le mois de budget va du 25 au 24 : la paie de fin novembre et ce qui suit comptent pour décembre.
 
 ## Lancer en local
 
@@ -34,9 +46,10 @@ npm run lint
 ## Organisation
 
 - `supabase/migrations/` : schéma, contraintes et RLS (chaque table a un `user_id`).
-- `src/lib/budget/` : calcul pur et testé (surcharges, étalement, bons, reste à vivre).
+- `src/lib/budget/` : calcul pur et testé (surcharges, étalement, bons, pockets, épargne, jour de paie, reste à vivre).
 - `src/lib/store/` : chargement des données et mises à jour optimistes côté navigateur.
-- `src/components/screens/` : un fichier par écran.
+- `src/components/screens/` : un fichier par écran ; `src/components/` : les briques partagées.
+- `src/app/globals.css` : les couleurs, polices et composants de base du design.
 - `src/proxy.ts` : rafraîchit la session et protège les pages.
 
 Les ports Supabase sont décalés en 5532x parce que le 54321 est déjà pris sur cette machine.

@@ -4,7 +4,7 @@ export type MonthKey = string;
 /** Montant en centimes (entier). */
 export type Cents = number;
 
-export type ItemKind = "income" | "expense";
+export type ItemKind = "income" | "expense" | "pocket" | "saving";
 
 export interface RecurringItem {
   id: string;
@@ -56,12 +56,33 @@ export interface UnexpectedExpense {
   category: string;
 }
 
+/** Rentrée d'argent ponctuelle (remboursement, vente…) : ne compte que dans son mois. */
+export interface OneOffIncome {
+  id: string;
+  /** Date ISO 'YYYY-MM-DD'. */
+  received_on: string;
+  label: string;
+  amount_cents: Cents;
+}
+
+/** Relevé de ce qu'on a de côté à une date donnée (tous comptes d'épargne confondus). */
+export interface SavingsBalance {
+  id: string;
+  /** Date ISO 'YYYY-MM-DD'. */
+  noted_on: string;
+  amount_cents: Cents;
+}
+
 export interface BudgetData {
   items: RecurringItem[];
   overrides: MonthOverride[];
   vouchers: Voucher[];
   wishes: WishlistItem[];
   unexpected: UnexpectedExpense[];
+  oneOff: OneOffIncome[];
+  savings: SavingsBalance[];
+  /** Jour de paie (1–31) : la paie et ce qui suit comptent pour le mois suivant. Null = mois calendaire. */
+  payday: number | null;
   contingencyMonthly: Cents;
 }
 
@@ -89,14 +110,28 @@ export interface VoucherUse {
   amount: Cents;
 }
 
+/** Un pocket : une enveloppe mise de côté pour un mois. */
+export interface PocketBudget {
+  line: ResolvedLine;
+  allocated: Cents;
+}
+
 export interface MonthBudget {
   month: MonthKey;
+  /** Revenus récurrents du mois. */
   income: Cents;
+  /** Rentrées ponctuelles reçues dans le mois. */
+  oneOffIncome: Cents;
   expenses: Cents;
   unexpectedSpent: Cents;
   contingency: Cents;
   /** max(imprévus réels, provision) : ce qui est retenu dans le calcul. */
   unexpectedCharged: Cents;
+  /** Pockets du mois : des enveloppes mises de côté, déduites en entier. */
+  pockets: PocketBudget[];
+  pocketsAllocated: Cents;
+  /** Virements vers l'épargne prévus ce mois-ci : ils quittent le reste à vivre. */
+  savings: Cents;
   wishes: Cents;
   vouchers: Cents;
   remaining: Cents;

@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
-import { VouchersScreen } from "@/components/screens/vouchers-screen";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Bons d'achat · Reste à vivre" };
-
-// Données chargées dans le navigateur : rien à pré-rendre (voir layout.tsx).
-export const instant = false;
-
+// Ancienne adresse : cet écran fait maintenant partie de « Envies ».
 export default function Page() {
-  return <VouchersScreen />;
+  redirect("/envies#bons");
 }

@@ -12,12 +12,14 @@ import {
 import { useRouter } from "next/navigation";
 import { getSupabase } from "@/lib/supabase/client";
 import {
-  currentMonth,
+  budgetMonthOf,
   type BudgetData,
   type MonthKey,
   type MonthOverride,
+  type OneOffIncome,
   type OverrideScope,
   type RecurringItem,
+  type SavingsBalance,
   type SimulationPick,
   type UnexpectedExpense,
   type Voucher,
@@ -29,9 +31,11 @@ type Table =
   | "month_overrides"
   | "vouchers"
   | "wishlist_items"
-  | "unexpected_expenses";
+  | "unexpected_expenses"
+  | "one_off_incomes"
+  | "savings_balances";
 
-type ListKey = "items" | "overrides" | "vouchers" | "wishes" | "unexpected";
+type ListKey = "items" | "overrides" | "vouchers" | "wishes" | "unexpected" | "oneOff" | "savings";
 
 const TABLE_OF: Record<ListKey, Table> = {
   items: "recurring_items",
@@ -39,6 +43,8 @@ const TABLE_OF: Record<ListKey, Table> = {
   vouchers: "vouchers",
   wishes: "wishlist_items",
   unexpected: "unexpected_expenses",
+  oneOff: "one_off_incomes",
+  savings: "savings_balances",
 };
 
 type Row<K extends ListKey> = BudgetData[K][number];
@@ -49,6 +55,9 @@ const EMPTY: BudgetData = {
   vouchers: [],
   wishes: [],
   unexpected: [],
+  oneOff: [],
+  savings: [],
+  payday: null,
   contingencyMonthly: 0,
 };
 
@@ -64,6 +73,8 @@ interface BudgetStore {
   month: MonthKey;
   setMonth: (m: MonthKey) => void;
   today: string;
+  /** Mois de budget en cours aujourd'hui (le mois suivant dès le jour de paie). */
+  thisMonth: MonthKey;
   /** Envies cochées dans la simulation (le plan enregistré tant qu'on n'a rien touché). */
   picks: Map<string, SimulationPick>;
   /** Vrai si la simulation s'écarte du plan enregistré. */
@@ -81,6 +92,7 @@ interface BudgetStore {
     value: { amount_cents: number | null; skipped: boolean } | null,
   ) => Promise<void>;
   setContingency: (cents: number) => Promise<void>;
+  setPayday: (day: number | null) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -103,15 +115,17 @@ export function picksFromPlan(wishes: WishlistItem[]): Map<string, SimulationPic
 
 async function loadAll(): Promise<BudgetData> {
   const sb = getSupabase();
-  const [items, overrides, vouchers, wishes, unexpected, settings] = await Promise.all([
+  const [items, overrides, vouchers, wishes, unexpected, oneOff, savings, settings] = await Promise.all([
     sb.from("recurring_items").select("*").order("created_at"),
     sb.from("month_overrides").select("*"),
     sb.from("vouchers").select("*").order("expires_on"),
     sb.from("wishlist_items").select("*").order("created_at"),
     sb.from("unexpected_expenses").select("*").order("spent_on", { ascending: false }),
-    sb.from("user_settings").select("contingency_monthly_cents").maybeSingle(),
+    sb.from("one_off_incomes").select("*").order("received_on", { ascending: false }),
+    sb.from("savings_balances").select("*").order("noted_on"),
+    sb.from("user_settings").select("contingency_monthly_cents, pay_day").maybeSingle(),
   ]);
-  const firstError = [items, overrides, vouchers, wishes, unexpected, settings].find((r) => r.error)?.error;
+  const firstError = [items, overrides, vouchers, wishes, unexpected, oneOff, savings, settings].find((r) => r.error)?.error;
   if (firstError) throw new Error(firstError.message);
   return {
     items: (items.data ?? []) as RecurringItem[],
@@ -119,6 +133,9 @@ async function loadAll(): Promise<BudgetData> {
     vouchers: (vouchers.data ?? []) as Voucher[],
     wishes: (wishes.data ?? []) as WishlistItem[],
     unexpected: (unexpected.data ?? []) as UnexpectedExpense[],
+    oneOff: (oneOff.data ?? []) as OneOffIncome[],
+    savings: (savings.data ?? []) as SavingsBalance[],
+    payday: settings.data?.pay_day ?? null,
     contingencyMonthly: settings.data?.contingency_monthly_cents ?? 0,
   };
 }
@@ -141,8 +158,9 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       .then((d) => {
         if (!alive) return;
         setData(d);
-        setToday(todayIso());
-        setMonth(currentMonth());
+        const now = todayIso();
+        setToday(now);
+        setMonth(budgetMonthOf(now, d.payday));
         setStatus("ready");
       })
       .catch((e: Error) => {
@@ -248,6 +266,23 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     [optimistic],
   );
 
+  const setPayday = useCallback<BudgetStore["setPayday"]>(
+    async (day) => {
+      await optimistic(
+        (d) => ({ ...d, payday: day }),
+        async () => {
+          const { data: auth } = await getSupabase().auth.getUser();
+          return getSupabase()
+            .from("user_settings")
+            .upsert({ user_id: auth.user?.id, pay_day: day, updated_at: new Date().toISOString() });
+        },
+      );
+      // On se replace sur le mois de budget en cours avec ce nouveau jour de paie.
+      setMonth(budgetMonthOf(todayIso(), day));
+    },
+    [optimistic],
+  );
+
   const signOut = useCallback(async () => {
     await getSupabase().auth.signOut();
     router.replace("/connexion");
@@ -261,6 +296,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       month,
       setMonth,
       today,
+      thisMonth: today ? budgetMonthOf(today, data.payday) : month,
       picks,
       picksDirty: draftPicks !== null,
       setPicks: setDraftPicks,
@@ -271,9 +307,10 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       remove,
       setOverride,
       setContingency,
+      setPayday,
       signOut,
     }),
-    [status, error, data, month, today, picks, draftPicks, insert, update, remove, setOverride, setContingency, signOut],
+    [status, error, data, month, today, picks, draftPicks, insert, update, remove, setOverride, setContingency, setPayday, signOut],
   );
 
   return <Ctx value={value}>{children}</Ctx>;

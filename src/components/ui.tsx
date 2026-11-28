@@ -1,35 +1,73 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { centsToInput, formatEuros, parseEuros, type Cents } from "@/lib/budget";
 
+/** En-tête d'écran : un titre, une phrase qui dit à quoi sert l'écran, et un chiffre clé à droite si utile. */
 export function ScreenHeader({
-  kicker,
   title,
   total,
   totalLabel,
   children,
 }: {
-  kicker: string;
   title: string;
   total?: Cents;
   totalLabel?: string;
   children?: ReactNode;
 }) {
   return (
-    <header className="mb-8 border-b-[3px] border-ink pb-4">
-      <p className="eyebrow text-ink-soft">{kicker}</p>
-      <div className="mt-1 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <h1 className="display text-[clamp(3.2rem,13vw,5.5rem)]">{title}</h1>
-        {total !== undefined && (
-          <p className="text-right">
-            <span className="block text-xs text-ink-soft">{totalLabel}</span>
-            <span className="num text-4xl font-extrabold">{formatEuros(total)}</span>
-          </p>
-        )}
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 pt-2 lg:mb-8">
+      <div className="max-w-2xl">
+        <h1 className="display text-[clamp(2rem,7vw,2.75rem)]">{title}</h1>
+        {children && <p className="mt-1.5 text-ink-soft">{children}</p>}
       </div>
-      {children && <div className="mt-3 max-w-prose text-ink-soft">{children}</div>}
+      {total !== undefined && (
+        <p className="sm:text-right">
+          <span className="block text-sm text-ink-soft">{totalLabel}</span>
+          <span className="num text-3xl font-bold">{formatEuros(total)}</span>
+        </p>
+      )}
     </header>
+  );
+}
+
+/** Carte blanche avec un titre, un lien d'action facultatif et son contenu. */
+export function Card({
+  title,
+  action,
+  aside,
+  className = "",
+  children,
+  id,
+}: {
+  title?: ReactNode;
+  action?: { href: string; label: string };
+  aside?: ReactNode;
+  className?: string;
+  children: ReactNode;
+  id?: string;
+}) {
+  const headingId = id ? `${id}-titre` : undefined;
+  return (
+    <section className={`card p-5 sm:p-6 ${className}`} aria-labelledby={headingId}>
+      {(title || action || aside) && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          {title && (
+            <h2 id={headingId} className="display text-xl">
+              {title}
+            </h2>
+          )}
+          {aside}
+          {action && (
+            <Link href={action.href} className="link text-sm">
+              {action.label} <span aria-hidden="true">→</span>
+            </Link>
+          )}
+        </div>
+      )}
+      {children}
+    </section>
   );
 }
 
@@ -42,6 +80,7 @@ export function MoneyField({
   name,
   hideLabel = false,
   required = true,
+  large = false,
 }: {
   label: string;
   value: Cents | null;
@@ -50,6 +89,8 @@ export function MoneyField({
   name?: string;
   hideLabel?: boolean;
   required?: boolean;
+  /** Saisie en grand, pour un montant qui sert de point de départ. */
+  large?: boolean;
 }) {
   const id = useId();
   const [text, setText] = useState(value === null ? "" : centsToInput(value));
@@ -66,7 +107,7 @@ export function MoneyField({
 
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className={hideLabel ? "sr-only" : "eyebrow mb-1 block text-ink-soft"}>
+      <label htmlFor={id} className={hideLabel ? "sr-only" : "label"}>
         {label}
       </label>
       <div className="relative">
@@ -77,7 +118,7 @@ export function MoneyField({
           autoComplete="off"
           autoFocus={autoFocus}
           required={required}
-          className="field num pr-6"
+          className={`field num ${large ? "field-lg pr-12" : "pr-8 leading-6"}`}
           value={text}
           aria-invalid={invalid}
           onFocus={(e) => e.currentTarget.select()}
@@ -87,11 +128,11 @@ export function MoneyField({
             onChange(parseEuros(e.target.value));
           }}
         />
-        <span aria-hidden="true" className="num pointer-events-none absolute bottom-2 right-1 text-lg text-ink-soft">
+        <span aria-hidden="true" className={`num pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft ${large ? "text-2xl" : "text-base"}`}>
           €
         </span>
       </div>
-      {invalid && <p className="mt-1 text-sm text-stamp-ink">Montant attendu, par exemple 12,50</p>}
+      {invalid && <p className="mt-1 text-sm text-loss">Montant attendu, par exemple 12,50</p>}
     </div>
   );
 }
@@ -118,12 +159,12 @@ export function TextField({
   const id = useId();
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="eyebrow mb-1 block text-ink-soft">
+      <label htmlFor={id} className="label">
         {label}
       </label>
       <input
         id={id}
-        className="field"
+        className="field leading-6"
         value={value}
         placeholder={placeholder}
         autoFocus={autoFocus}
@@ -153,7 +194,7 @@ export function MonthField({
   const id = useId();
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="eyebrow mb-1 block text-ink-soft">
+      <label htmlFor={id} className="label">
         {label}
       </label>
       <input
@@ -174,8 +215,10 @@ export function Segmented<T extends string>({
   value,
   options,
   onChange,
+  hideLegend = false,
 }: {
   legend: string;
+  hideLegend?: boolean;
   value: T;
   options: { value: T; label: string }[];
   onChange: (v: T) => void;
@@ -183,7 +226,7 @@ export function Segmented<T extends string>({
   const name = useId();
   return (
     <fieldset>
-      <legend className="eyebrow mb-1.5 text-ink-soft">{legend}</legend>
+      <legend className={hideLegend ? "sr-only" : "label"}>{legend}</legend>
       <div className="segmented">
         {options.map((o) => (
           <label key={o.value}>
@@ -205,7 +248,7 @@ export function ConfirmDelete({ label, onConfirm }: { label: string; onConfirm: 
     return () => clearTimeout(t);
   }, [armed]);
   return (
-    <button type="button" className="btn btn-danger" onClick={() => (armed ? onConfirm() : setArmed(true))}>
+    <button type="button" className="btn btn-danger btn-sm" onClick={() => (armed ? onConfirm() : setArmed(true))}>
       {armed ? "Confirmer la suppression" : label}
     </button>
   );
@@ -223,5 +266,5 @@ export function useFlash(): [string | null, (id: string) => void] {
 }
 
 export function EmptyNote({ children }: { children: ReactNode }) {
-  return <p className="border-l-4 border-marker py-1 pl-3 text-ink-soft">{children}</p>;
+  return <p className="rounded-xl bg-mist px-4 py-3 text-ink-soft">{children}</p>;
 }

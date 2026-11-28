@@ -1,12 +1,14 @@
-import { addMonths, firstDay, isWithin, monthDiff, monthOfDate } from "./months";
+import { addMonths, budgetMonthOf, firstDay, isWithin, monthDiff } from "./months";
 import type {
   BudgetData,
   Cents,
   MonthBudget,
   MonthKey,
   MonthOverride,
+  PocketBudget,
   RecurringItem,
   ResolvedLine,
+  SavingsBalance,
   Voucher,
   VoucherUse,
   WishlistItem,
@@ -90,11 +92,6 @@ export function wishSharesFor(wishes: WishlistItem[], month: MonthKey): WishShar
   return shares;
 }
 
-/** Dernier mois d'une envie étalée. */
-export function lastInstallmentMonth(wish: WishlistItem & { target_month: MonthKey }): MonthKey {
-  return addMonths(wish.target_month, wish.spread_months - 1);
-}
-
 // ───────────────────────── Bons d'achat ─────────────────────────
 
 export function normalizeStore(store: string): string {
@@ -167,28 +164,53 @@ export function totalUses(uses: VoucherUse[] | undefined): Cents {
   return (uses ?? []).reduce((acc, u) => acc + u.amount, 0);
 }
 
-// ───────────────────────── Imprévus ─────────────────────────
+// ───────────────────────── Pockets et dépenses ─────────────────────────
 
-export function unexpectedSpentIn(data: Pick<BudgetData, "unexpected">, month: MonthKey): Cents {
-  return data.unexpected
-    .filter((u) => monthOfDate(u.spent_on) === month)
-    .reduce((acc, u) => acc + u.amount_cents, 0);
+/** Les pockets du mois : des enveloppes déduites en entier du reste à vivre. */
+export function pocketsFor(data: BudgetData, month: MonthKey): PocketBudget[] {
+  return resolveLines(
+    data.items.filter((i) => i.kind === "pocket"),
+    data.overrides,
+    month,
+  )
+    .filter((l) => !l.skipped)
+    .map((line) => ({ line, allocated: line.amount }));
+}
+
+/** Dépenses notées dans le mois de budget (du jour de paie au jour de paie suivant, s'il est réglé). */
+export function expensesIn(data: Pick<BudgetData, "unexpected" | "payday">, month: MonthKey) {
+  return data.unexpected.filter((u) => budgetMonthOf(u.spent_on, data.payday) === month);
+}
+
+/** Rentrées ponctuelles reçues dans le mois. */
+export function oneOffIn(data: Pick<BudgetData, "oneOff" | "payday">, month: MonthKey) {
+  return data.oneOff.filter((r) => budgetMonthOf(r.received_on, data.payday) === month);
+}
+
+export function unexpectedSpentIn(data: Pick<BudgetData, "unexpected" | "payday">, month: MonthKey): Cents {
+  return expensesIn(data, month).reduce((acc, u) => acc + u.amount_cents, 0);
 }
 
 // ───────────────────────── Reste à vivre ─────────────────────────
 
 /**
- * Reste à vivre = revenus − charges − max(imprévus, provision) − envies du mois + bons applicables.
+ * Reste à vivre = revenus + rentrées ponctuelles − charges − virements d'épargne − pockets − max(dépenses, provision)
+ * − envies du mois + bons applicables.
  * Les bons sont étalés comme l'envie qu'ils financent, pour que chaque mois reste cohérent.
  */
 export function computeMonth(data: BudgetData, month: MonthKey): MonthBudget {
   const lines = resolveLines(data.items, data.overrides, month);
   const income = sumLines(lines, "income");
+  const oneOffIncome = oneOffIn(data, month).reduce((acc, r) => acc + r.amount_cents, 0);
   const expenses = sumLines(lines, "expense");
+  const savings = sumLines(lines, "saving");
 
   const unexpectedSpent = unexpectedSpentIn(data, month);
   const contingency = data.contingencyMonthly;
   const unexpectedCharged = Math.max(unexpectedSpent, contingency);
+
+  const pockets = pocketsFor(data, month);
+  const pocketsAllocated = pockets.reduce((acc, p) => acc + p.allocated, 0);
 
   const wishShares = wishSharesFor(data.wishes, month);
   const allocation = allocateVouchers(scheduledCandidates(data.wishes), data.vouchers);
@@ -207,13 +229,17 @@ export function computeMonth(data: BudgetData, month: MonthKey): MonthBudget {
   return {
     month,
     income,
+    oneOffIncome,
     expenses,
     unexpectedSpent,
     contingency,
     unexpectedCharged,
+    pockets,
+    pocketsAllocated,
+    savings,
     wishes: wishesTotal,
     vouchers: vouchersTotal,
-    remaining: income - expenses - unexpectedCharged - wishesTotal + vouchersTotal,
+    remaining: income + oneOffIncome - expenses - savings - pocketsAllocated - unexpectedCharged - wishesTotal + vouchersTotal,
     lines,
     wishShares,
     voucherUses,
@@ -250,6 +276,68 @@ export function applySimulation(
 /** Reste à vivre sur plusieurs mois consécutifs (pour voir l'effet d'un étalement). */
 export function projectMonths(data: BudgetData, from: MonthKey, count: number): MonthBudget[] {
   return Array.from({ length: count }, (_, i) => computeMonth(data, addMonths(from, i)));
+}
+
+// ───────────────────────── Épargne ─────────────────────────
+
+export interface SavingsPoint {
+  month: MonthKey;
+  amount: Cents;
+  /** "actual" : un relevé noté ; "projected" : prolongé avec le plan enregistré. */
+  kind: "actual" | "projected";
+  /** Ce qui s'ajoute ce mois-là dans la projection (virements, et reste à vivre si demandé). */
+  added: Cents;
+}
+
+export interface SavingsProjection {
+  /** Dernier relevé, point de départ de la projection (null si aucun). */
+  latest: SavingsBalance | null;
+  points: SavingsPoint[];
+}
+
+/** Le dernier relevé de chaque mois, du plus ancien au plus récent. */
+export function monthlyBalances(balances: SavingsBalance[], payday: number | null = null): SavingsBalance[] {
+  const byMonth = new Map<MonthKey, SavingsBalance>();
+  for (const b of balances) {
+    const m = budgetMonthOf(b.noted_on, payday);
+    const kept = byMonth.get(m);
+    if (!kept || b.noted_on > kept.noted_on) byMonth.set(m, b);
+  }
+  return [...byMonth.values()].sort((a, b) => a.noted_on.localeCompare(b.noted_on));
+}
+
+/**
+ * Courbe de l'épargne : les relevés passés (au plus `history` mois avant `from`), puis une projection
+ * jusqu'à `from + horizon` mois. Le dernier relevé est réputé inclure les virements de son mois ;
+ * chaque mois suivant ajoute ses virements prévus et, si `withLeftover`, son reste à vivre
+ * (qui peut être négatif et entamer l'épargne). Sans relevé, on part de zéro le mois précédant `from`.
+ */
+export function projectSavings(
+  data: BudgetData,
+  from: MonthKey,
+  { horizon, withLeftover = false, history = 6 }: { horizon: number; withLeftover?: boolean; history?: number },
+): SavingsProjection {
+  const monthly = monthlyBalances(data.savings, data.payday);
+  const monthOf = (b: SavingsBalance) => budgetMonthOf(b.noted_on, data.payday);
+  const latest = monthly.at(-1) ?? null;
+  const oldest = addMonths(from, -history);
+  const end = addMonths(from, horizon);
+
+  const points: SavingsPoint[] = monthly
+    .filter((b) => monthOf(b) >= oldest && monthOf(b) <= end)
+    .map((b) => ({ month: monthOf(b), amount: b.amount_cents, kind: "actual", added: 0 }));
+
+  const startMonth = latest ? monthOf(latest) : addMonths(from, -1);
+  let balance = latest?.amount_cents ?? 0;
+  if (!latest) points.push({ month: startMonth, amount: 0, kind: "projected", added: 0 });
+
+  for (let m = addMonths(startMonth, 1); m <= end; m = addMonths(m, 1)) {
+    const budget = computeMonth(data, m);
+    const added = budget.savings + (withLeftover ? budget.remaining : 0);
+    balance += added;
+    if (m >= oldest) points.push({ month: m, amount: balance, kind: "projected", added });
+  }
+  return { latest, points };
 }
 
 // ───────────────────────── Alertes bons ─────────────────────────

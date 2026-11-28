@@ -48,20 +48,20 @@ export function SignInForm() {
   return (
     <form onSubmit={submit} className="space-y-6" noValidate={false}>
       <div>
-        <h2 className="display text-5xl">{isSignup ? "Créer mon carnet" : "Ouvrir mon carnet"}</h2>
+        <h1 className="display text-3xl">{isSignup ? "Créer mon compte" : "Me connecter"}</h1>
         <p className="mt-2 text-ink-soft">
           {isSignup ? "Un e-mail et un mot de passe suffisent." : "Connecte-toi pour retrouver ton budget."}
         </p>
       </div>
 
       <div>
-        <label htmlFor="email" className="eyebrow mb-1 block text-ink-soft">
+        <label htmlFor="email" className="label">
           E-mail
         </label>
         <input id="email" type="email" autoComplete="email" required className="field" value={email} onChange={(e) => setEmail(e.target.value)} />
       </div>
       <div>
-        <label htmlFor="password" className="eyebrow mb-1 block text-ink-soft">
+        <label htmlFor="password" className="label">
           Mot de passe
         </label>
         <input
@@ -77,7 +77,7 @@ export function SignInForm() {
       </div>
 
       {error && (
-        <p role="alert" className="border-l-4 border-stamp-ink pl-3 font-semibold text-stamp-ink">
+        <p role="alert" className="rounded-xl bg-loss-soft px-4 py-3 text-sm font-semibold text-loss">
           {error}
         </p>
       )}
@@ -90,7 +90,7 @@ export function SignInForm() {
         {isSignup ? "Déjà un compte ?" : "Pas encore de compte ?"}{" "}
         <button
           type="button"
-          className="font-semibold underline underline-offset-4"
+          className="link"
           onClick={() => {
             setMode(isSignup ? "signin" : "signup");
             setError(null);

@@ -1,17 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import { Big_Shoulders, Schibsted_Grotesk } from "next/font/google";
+import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
 import "./globals.css";
 
-const display = Big_Shoulders({
-  variable: "--font-big-shoulders",
+const display = Bricolage_Grotesque({
+  variable: "--font-bricolage",
   subsets: ["latin", "latin-ext"],
   weight: "variable",
-  axes: ["opsz"],
-  adjustFontFallback: false,
+  axes: ["opsz", "wdth"],
 });
 
-const body = Schibsted_Grotesk({
-  variable: "--font-schibsted",
+const body = Instrument_Sans({
+  variable: "--font-instrument",
   subsets: ["latin", "latin-ext"],
   weight: "variable",
 });
@@ -22,7 +21,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0E3B2C",
+  themeColor: "#EEF2F8",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

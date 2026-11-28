@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   addMonths,
+  budgetMonthOf,
+  budgetPeriod,
   allocateVouchers,
   applySimulation,
   computeMonth,
@@ -9,6 +11,7 @@ import {
   monthDiff,
   parseEuros,
   projectMonths,
+  projectSavings,
   resolveLine,
   scheduledCandidates,
   splitAmount,
@@ -57,6 +60,9 @@ const base = (p: Partial<BudgetData> = {}): BudgetData => ({
   vouchers: [],
   wishes: [],
   unexpected: [],
+  oneOff: [],
+  savings: [],
+  payday: null,
   contingencyMonthly: 0,
   ...p,
 });
@@ -244,5 +250,162 @@ describe("simulation", () => {
 
     const m = computeMonth(base({ wishes: sim }), "2026-12");
     expect(m.wishes).toBe(500 + 3000);
+  });
+});
+
+describe("pockets", () => {
+  const pocketData = (overrides: BudgetData["overrides"] = []): BudgetData =>
+    base({
+      items: [
+        item({ id: "salaire", kind: "income", amount_cents: 200000 }),
+        item({ id: "malaisie", kind: "pocket", label: "Malaisie", amount_cents: 30000 }),
+      ],
+      overrides,
+    });
+
+  it("déduit l'enveloppe en entier du reste à vivre", () => {
+    const m = computeMonth(pocketData(), "2026-12");
+    expect(m.pockets).toHaveLength(1);
+    expect(m.pocketsAllocated).toBe(30000);
+    expect(m.remaining).toBe(200000 - 30000);
+  });
+
+  it("applique la surcharge du mois à l'enveloppe", () => {
+    const m = computeMonth(
+      pocketData([{ id: "o", item_id: "malaisie", month: "2026-12", scope: "month", amount_cents: 45000, skipped: false }]),
+      "2026-12",
+    );
+    expect(m.pockets[0].allocated).toBe(45000);
+    expect(m.remaining).toBe(200000 - 45000);
+  });
+
+  it("ne compte pas un pocket ignoré ce mois-là", () => {
+    const m = computeMonth(
+      pocketData([{ id: "o", item_id: "malaisie", month: "2026-12", scope: "month", amount_cents: null, skipped: true }]),
+      "2026-12",
+    );
+    expect(m.pockets).toHaveLength(0);
+    expect(m.remaining).toBe(200000);
+  });
+
+  it("déduit aussi les dépenses du mois, en plus des pockets", () => {
+    const d = pocketData();
+    d.unexpected.push({ id: "x", spent_on: "2026-12-06", label: "Pharmacie", amount_cents: 1800, category: "autre" });
+    const m = computeMonth(d, "2026-12");
+    expect(m.unexpectedSpent).toBe(1800);
+    expect(m.remaining).toBe(200000 - 30000 - 1800);
+  });
+});
+
+describe("rentrées ponctuelles", () => {
+  const data = base({
+    items: [item({ id: "salaire", kind: "income", amount_cents: 200000 })],
+    oneOff: [
+      { id: "a", received_on: "2026-12-04", label: "Remboursement mutuelle", amount_cents: 6000 },
+      { id: "b", received_on: "2026-12-20", label: "Vente Vinted", amount_cents: 3500 },
+      { id: "c", received_on: "2027-01-02", label: "Autre mois", amount_cents: 99999 },
+    ],
+  });
+
+  it("s'ajoutent au reste à vivre du mois où elles sont reçues", () => {
+    const m = computeMonth(data, "2026-12");
+    expect(m.oneOffIncome).toBe(9500);
+    expect(m.income).toBe(200000);
+    expect(m.remaining).toBe(209500);
+  });
+
+  it("ne se répètent pas sur les autres mois", () => {
+    expect(computeMonth(data, "2026-11").oneOffIncome).toBe(0);
+    expect(computeMonth(data, "2027-01").oneOffIncome).toBe(99999);
+    expect(computeMonth(data, "2027-02").remaining).toBe(200000);
+  });
+});
+
+describe("épargne", () => {
+  const data = (over: Partial<BudgetData> = {}): BudgetData => ({
+    ...base(),
+    items: [
+      item({ id: "salaire", kind: "income", amount_cents: 200000 }),
+      item({ id: "loyer", kind: "expense", amount_cents: 80000 }),
+      item({ id: "livret", kind: "saving", amount_cents: 10000 }),
+    ],
+    ...over,
+  });
+
+  it("déduit les virements d'épargne du reste à vivre", () => {
+    const m = computeMonth(data(), "2026-03");
+    expect(m.savings).toBe(10000);
+    expect(m.remaining).toBe(200000 - 80000 - 10000);
+  });
+
+  it("prolonge le dernier relevé avec les virements prévus", () => {
+    const d = data({
+      savings: [
+        { id: "a", noted_on: "2026-01-10", amount_cents: 100000 },
+        { id: "b", noted_on: "2026-02-03", amount_cents: 105000 },
+        { id: "c", noted_on: "2026-02-25", amount_cents: 110000 },
+      ],
+    });
+    const { latest, points } = projectSavings(d, "2026-02", { horizon: 3 });
+    expect(latest?.id).toBe("c");
+    expect(points.map((p) => [p.month, p.amount, p.kind])).toEqual([
+      ["2026-01", 100000, "actual"],
+      ["2026-02", 110000, "actual"],
+      ["2026-03", 120000, "projected"],
+      ["2026-04", 130000, "projected"],
+      ["2026-05", 140000, "projected"],
+    ]);
+  });
+
+  it("peut ajouter le reste à vivre de chaque mois, y compris un découvert", () => {
+    const d = data({
+      savings: [{ id: "a", noted_on: "2026-02-28", amount_cents: 50000 }],
+      overrides: [override({ item_id: "salaire", month: "2026-04", amount_cents: 0 })],
+    });
+    const { points } = projectSavings(d, "2026-02", { horizon: 2, withLeftover: true });
+    // mars : +10 000 de virement +110 000 de reste ; avril : +10 000 −90 000 de découvert.
+    expect(points.map((p) => p.amount)).toEqual([50000, 170000, 90000]);
+  });
+
+  it("part de zéro sans relevé", () => {
+    const { latest, points } = projectSavings(data(), "2026-05", { horizon: 1 });
+    expect(latest).toBeNull();
+    expect(points.map((p) => [p.month, p.amount])).toEqual([
+      ["2026-04", 0],
+      ["2026-05", 10000],
+      ["2026-06", 20000],
+    ]);
+  });
+});
+
+describe("jour de paie", () => {
+  it("fait basculer la paie et ce qui suit sur le mois suivant", () => {
+    expect(budgetMonthOf("2026-11-24", 25)).toBe("2026-11");
+    expect(budgetMonthOf("2026-11-25", 25)).toBe("2026-12");
+    expect(budgetMonthOf("2026-12-31", 25)).toBe("2027-01");
+    expect(budgetMonthOf("2026-11-29", null)).toBe("2026-11");
+  });
+
+  it("ramène une paie le 31 au dernier jour des mois courts", () => {
+    expect(budgetMonthOf("2026-04-30", 31)).toBe("2026-05");
+    expect(budgetMonthOf("2026-04-29", 31)).toBe("2026-04");
+  });
+
+  it("donne les bornes du mois de budget", () => {
+    expect(budgetPeriod("2026-12", 25)).toEqual({ start: "2026-11-25", end: "2026-12-24" });
+    expect(budgetPeriod("2026-12", null)).toEqual({ start: "2026-12-01", end: "2026-12-31" });
+    expect(budgetPeriod("2026-12", 1)).toEqual({ start: "2026-11-01", end: "2026-11-30" });
+  });
+
+  it("compte une dépense de fin novembre dans le budget de décembre", () => {
+    const data = base({
+      payday: 25,
+      unexpected: [
+        { id: "a", spent_on: "2026-11-20", label: "a", amount_cents: 1000, category: "autre" },
+        { id: "b", spent_on: "2026-11-28", label: "b", amount_cents: 500, category: "autre" },
+      ],
+    });
+    expect(computeMonth(data, "2026-11").unexpectedSpent).toBe(1000);
+    expect(computeMonth(data, "2026-12").unexpectedSpent).toBe(500);
   });
 });

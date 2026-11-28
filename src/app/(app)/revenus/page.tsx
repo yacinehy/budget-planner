@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
-import { LinesScreen } from "@/components/screens/lines-screen";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Revenus · Reste à vivre" };
-
-// Données chargées dans le navigateur : rien à pré-rendre (voir layout.tsx).
-export const instant = false;
-
+// Ancienne adresse : cet écran fait maintenant partie de « Budget ».
 export default function Page() {
-  return <LinesScreen kind="income" />;
+  redirect("/budget");
 }

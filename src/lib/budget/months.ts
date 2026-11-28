@@ -2,10 +2,6 @@ import type { MonthKey } from "./types";
 
 const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
-export function isMonthKey(value: string): value is MonthKey {
-  return MONTH_RE.test(value);
-}
-
 export function toMonthKey(year: number, monthIndex0: number): MonthKey {
   const d = new Date(Date.UTC(year, monthIndex0, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
@@ -33,8 +29,34 @@ export function monthOfDate(isoDate: string): MonthKey {
   return isoDate.slice(0, 7);
 }
 
-export function currentMonth(now: Date = new Date()): MonthKey {
-  return toMonthKey(now.getFullYear(), now.getMonth());
+function daysInMonth(key: MonthKey): number {
+  const { year, month0 } = parseMonth(key);
+  return new Date(Date.UTC(year, month0 + 1, 0)).getUTCDate();
+}
+
+/** Jour de paie effectif d'un mois (une paie le 31 tombe le 30 en avril). */
+function paydayIn(key: MonthKey, payday: number): number {
+  return Math.min(payday, daysInMonth(key));
+}
+
+/**
+ * Mois de budget d'une date. Sans jour de paie, c'est le mois calendaire ;
+ * avec, tout ce qui arrive à partir du jour de paie compte pour le mois suivant.
+ */
+export function budgetMonthOf(isoDate: string, payday: number | null): MonthKey {
+  const month = monthOfDate(isoDate);
+  if (!payday) return month;
+  return Number(isoDate.slice(8, 10)) >= paydayIn(month, payday) ? addMonths(month, 1) : month;
+}
+
+/** Premier et dernier jour du mois de budget, 'YYYY-MM-DD'. */
+export function budgetPeriod(key: MonthKey, payday: number | null): { start: string; end: string } {
+  if (!payday) return { start: firstDay(key), end: lastDay(key) };
+  const prev = addMonths(key, -1);
+  const start = `${prev}-${String(paydayIn(prev, payday)).padStart(2, "0")}`;
+  const endDay = paydayIn(key, payday) - 1;
+  const end = endDay >= 1 ? `${key}-${String(endDay).padStart(2, "0")}` : lastDay(prev);
+  return { start, end };
 }
 
 /** Premier jour du mois, 'YYYY-MM-01'. */
