@@ -4,6 +4,7 @@ import { useState } from "react";
 import { budgetPeriod, formatEuros, formatMonth, type Cents } from "@/lib/budget";
 import { useBudget } from "@/lib/store/budget-store";
 import { Gauge } from "../gauge";
+import { StatementImport } from "../statement-import";
 import { formatDay, MovementForm, MovementRow, useMovements, type Movement, type MovementKind } from "../spend";
 import { Card, EmptyNote, MoneyField, ScreenHeader, Segmented, useFlash } from "../ui";
 
@@ -40,6 +41,7 @@ export function MovementsScreen() {
 
         <Card title="Noter un mouvement" className="lg:col-span-12">
           <MovementForm onAdded={(id) => flash(id)} />
+          <StatementImport />
         </Card>
 
         <Card

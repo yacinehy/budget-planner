@@ -63,6 +63,7 @@ const base = (p: Partial<BudgetData> = {}): BudgetData => ({
   oneOff: [],
   savings: [],
   payday: null,
+  carryFrom: null,
   contingencyMonthly: 0,
   ...p,
 });
@@ -407,5 +408,38 @@ describe("jour de paie", () => {
     });
     expect(computeMonth(data, "2026-11").unexpectedSpent).toBe(1000);
     expect(computeMonth(data, "2026-12").unexpectedSpent).toBe(500);
+  });
+});
+
+describe("report du mois précédent", () => {
+  const data = (over: Partial<BudgetData> = {}): BudgetData =>
+    base({
+      carryFrom: "2026-11",
+      contingencyMonthly: 10000,
+      items: [
+        item({ id: "salaire", kind: "income", amount_cents: 100000 }),
+        item({ id: "loyer", kind: "expense", amount_cents: 80000 }),
+      ],
+      unexpected: [{ id: "a", spent_on: "2026-11-10", label: "a", amount_cents: 2500, category: "autre" }],
+      ...over,
+    });
+
+  it("ajoute ce qui restait en novembre au reste à vivre de décembre, provision non dépensée comprise", () => {
+    // Novembre : 1000 − 800 − 100 de provision = 100 prévus ; seulement 25 dépensés → il reste 175.
+    expect(computeMonth(data(), "2026-11").remaining).toBe(10000);
+    const dec = computeMonth(data(), "2026-12");
+    expect(dec.carryIn).toBe(17500);
+    expect(dec.remaining).toBe(10000 + 17500);
+  });
+
+  it("cumule de mois en mois et reporte aussi un découvert", () => {
+    const d = data({ overrides: [override({ item_id: "salaire", month: "2026-12", amount_cents: 0 })] });
+    // Décembre : 0 − 800 − 0 de dépenses = −800, plus 175 reportés.
+    expect(computeMonth(d, "2027-01").carryIn).toBe(17500 - 80000);
+  });
+
+  it("ne reporte rien avant le premier mois ni sans réglage", () => {
+    expect(computeMonth(data(), "2026-11").carryIn).toBe(0);
+    expect(computeMonth(data({ carryFrom: null }), "2026-12").carryIn).toBe(0);
   });
 });

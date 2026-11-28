@@ -58,6 +58,7 @@ const EMPTY: BudgetData = {
   oneOff: [],
   savings: [],
   payday: null,
+  carryFrom: null,
   contingencyMonthly: 0,
 };
 
@@ -83,6 +84,8 @@ interface BudgetStore {
   resetPicks: () => void;
   dismissError: () => void;
   insert: <K extends ListKey>(key: K, row: Omit<Row<K>, "id">) => Promise<Row<K> | null>;
+  /** Ajoute plusieurs lignes d'un coup ; renvoie le nombre ajouté (0 en cas d'échec). */
+  insertMany: <K extends ListKey>(key: K, rows: Omit<Row<K>, "id">[]) => Promise<number>;
   update: <K extends ListKey>(key: K, id: string, patch: Partial<Row<K>>) => Promise<void>;
   remove: <K extends ListKey>(key: K, id: string) => Promise<void>;
   setOverride: (
@@ -93,6 +96,8 @@ interface BudgetStore {
   ) => Promise<void>;
   setContingency: (cents: number) => Promise<void>;
   setPayday: (day: number | null) => Promise<void>;
+  /** Active le report à partir de `month` (ce mois ne reçoit rien, les suivants oui), ou le coupe avec null. */
+  setCarryFrom: (month: MonthKey | null) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -123,7 +128,7 @@ async function loadAll(): Promise<BudgetData> {
     sb.from("unexpected_expenses").select("*").order("spent_on", { ascending: false }),
     sb.from("one_off_incomes").select("*").order("received_on", { ascending: false }),
     sb.from("savings_balances").select("*").order("noted_on"),
-    sb.from("user_settings").select("contingency_monthly_cents, pay_day").maybeSingle(),
+    sb.from("user_settings").select("contingency_monthly_cents, pay_day, carry_from").maybeSingle(),
   ]);
   const firstError = [items, overrides, vouchers, wishes, unexpected, oneOff, savings, settings].find((r) => r.error)?.error;
   if (firstError) throw new Error(firstError.message);
@@ -136,6 +141,7 @@ async function loadAll(): Promise<BudgetData> {
     oneOff: (oneOff.data ?? []) as OneOffIncome[],
     savings: (savings.data ?? []) as SavingsBalance[],
     payday: settings.data?.pay_day ?? null,
+    carryFrom: settings.data?.carry_from ?? null,
     contingencyMonthly: settings.data?.contingency_monthly_cents ?? 0,
   };
 }
@@ -204,6 +210,17 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     return created as Row<typeof key>;
   }, []);
 
+  const insertMany = useCallback<BudgetStore["insertMany"]>(async (key, rows) => {
+    if (rows.length === 0) return 0;
+    const { data: created, error: err } = await getSupabase().from(TABLE_OF[key]).insert(rows).select("*");
+    if (err || !created) {
+      setError(`Import impossible : ${err?.message ?? "réponse vide"}`);
+      return 0;
+    }
+    setData((d) => ({ ...d, [key]: [...d[key], ...created] }));
+    return created.length;
+  }, []);
+
   const update = useCallback<BudgetStore["update"]>(
     (key, id, patch) =>
       optimistic(
@@ -266,6 +283,20 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     [optimistic],
   );
 
+  const setCarryFrom = useCallback<BudgetStore["setCarryFrom"]>(
+    (from) =>
+      optimistic(
+        (d) => ({ ...d, carryFrom: from }),
+        async () => {
+          const { data: auth } = await getSupabase().auth.getUser();
+          return getSupabase()
+            .from("user_settings")
+            .upsert({ user_id: auth.user?.id, carry_from: from, updated_at: new Date().toISOString() });
+        },
+      ),
+    [optimistic],
+  );
+
   const setPayday = useCallback<BudgetStore["setPayday"]>(
     async (day) => {
       await optimistic(
@@ -303,14 +334,16 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       resetPicks: () => setDraftPicks(null),
       dismissError: () => setError(null),
       insert,
+      insertMany,
       update,
       remove,
       setOverride,
       setContingency,
       setPayday,
+      setCarryFrom,
       signOut,
     }),
-    [status, error, data, month, today, picks, draftPicks, insert, update, remove, setOverride, setContingency, setPayday, signOut],
+    [status, error, data, month, today, picks, draftPicks, insert, insertMany, update, remove, setOverride, setContingency, setPayday, setCarryFrom, signOut],
   );
 
   return <Ctx value={value}>{children}</Ctx>;

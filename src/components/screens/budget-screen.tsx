@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { budgetPeriod, formatEuros, formatMonth, type PocketBudget } from "@/lib/budget";
+import { addMonths, budgetPeriod, formatEuros, formatMonth, type PocketBudget } from "@/lib/budget";
 import { useBudget } from "@/lib/store/budget-store";
 import { useMonthBudget } from "@/lib/store/use-month-budget";
 import { LinesSection } from "../lines";
@@ -23,6 +23,7 @@ export function BudgetScreen() {
       <div className="grid gap-4 lg:grid-cols-12 lg:gap-5">
         <Summary />
         <Payday />
+        <CarryOver />
 
         <Card title="Revenus" aside={<Total value={saved.income} />} className="lg:col-span-6">
           <LinesSection kind="income" />
@@ -54,7 +55,7 @@ function Payday() {
   const period = budgetPeriod(month, data.payday);
 
   return (
-    <section className="card flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-5 lg:col-span-12" aria-label="Jour de paie">
+    <section className="card flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-5 lg:col-span-6" aria-label="Jour de paie">
       <div>
         <p className="font-medium">
           {data.payday ? `Ta paie arrive le ${data.payday} du mois` : "Tu suis les mois du calendrier"}
@@ -103,6 +104,74 @@ function Payday() {
   );
 }
 
+const monthName = (m: string) => formatMonth(m).split(" ")[0];
+
+/** Report : ce qui reste à la fin d'un mois s'ajoute au reste à vivre du suivant. */
+function CarryOver() {
+  const { data, thisMonth, setCarryFrom } = useBudget();
+  const { saved } = useMonthBudget();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(data.carryFrom ?? addMonths(thisMonth, -1));
+  const prev = addMonths(saved.month, -1);
+
+  return (
+    <section className="card flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-5 lg:col-span-6" aria-label="Report du mois précédent">
+      <div>
+        <p className="font-medium">{data.carryFrom ? "Ce qui reste passe au mois suivant" : "Pas de report entre les mois"}</p>
+        <p className="text-sm text-ink-soft">
+          {data.carryFrom
+            ? saved.carryIn !== 0
+              ? `${saved.carryIn > 0 ? "+" : "−"}${formatEuros(Math.abs(saved.carryIn))} reportés de ${monthName(prev)}, depuis ${formatMonth(data.carryFrom)}. La provision non dépensée est reportée aussi.`
+              : `Compté depuis ${formatMonth(data.carryFrom)}. La provision non dépensée est reportée aussi.`
+            : "Ce qui reste à la fin d'un mois n'est pas ajouté au suivant."}
+        </p>
+      </div>
+      {editing ? (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!draft) return;
+            await setCarryFrom(draft);
+            setEditing(false);
+          }}
+        >
+          <div className="w-44">
+            <label htmlFor="carry-from" className="label">
+              Premier mois compté
+            </label>
+            <input id="carry-from" type="month" className="field" value={draft} required autoFocus onChange={(e) => setDraft(e.target.value)} />
+          </div>
+          <button type="submit" className="btn btn-sm min-h-11">
+            Enregistrer
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm min-h-11" onClick={() => setEditing(false)}>
+            Annuler
+          </button>
+        </form>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              setDraft(data.carryFrom ?? addMonths(thisMonth, -1));
+              setEditing(true);
+            }}
+          >
+            {data.carryFrom ? "Changer le départ" : "Activer le report"}
+          </button>
+          {data.carryFrom && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setCarryFrom(null)}>
+              Arrêter
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Total({ value }: { value: number }) {
   return <span className="num ml-auto text-xl font-bold">{formatEuros(value)}</span>;
 }
@@ -110,9 +179,10 @@ function Total({ value }: { value: number }) {
 /** Le calcul du mois, posé en une ligne : revenus − charges − épargne − pockets = ce qui reste pour vivre. */
 function Summary() {
   const { saved } = useMonthBudget();
-  const free = saved.income - saved.expenses - saved.savings - saved.pocketsAllocated;
+  const free = saved.carryIn + saved.income - saved.expenses - saved.savings - saved.pocketsAllocated;
   const terms = [
-    { label: "Revenus", value: saved.income, sign: "" },
+    ...(saved.carryIn !== 0 ? [{ label: `Report de ${monthName(addMonths(saved.month, -1))}`, value: saved.carryIn, sign: "" }] : []),
+    { label: "Revenus", value: saved.income, sign: saved.carryIn !== 0 ? "+" : "" },
     { label: "Charges fixes", value: saved.expenses, sign: "−" },
     { label: "Épargne", value: saved.savings, sign: "−", href: "/epargne" },
     { label: "Pockets", value: saved.pocketsAllocated, sign: "−", href: "#pockets" },

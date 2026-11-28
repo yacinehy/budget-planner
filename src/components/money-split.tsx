@@ -29,6 +29,12 @@ export function MoneySplit({ budget }: { budget: MonthBudget }) {
     <div className="@container">
       <p className="text-sm text-ink-soft">
         Sur <span className="num text-base font-semibold text-ink">{formatEuros(income)}</span> d&apos;entrées ce mois-ci
+        {budget.carryIn > 0 && (
+          <>
+            {" "}
+            et <span className="num text-base font-semibold text-ink">{formatEuros(budget.carryIn)}</span> reportés du mois dernier
+          </>
+        )}
         {over && (
           <>
             , il manque <span className="num text-base font-semibold text-loss">{formatEuros(-budget.remaining)}</span>

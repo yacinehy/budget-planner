@@ -83,6 +83,8 @@ export interface BudgetData {
   savings: SavingsBalance[];
   /** Jour de paie (1–31) : la paie et ce qui suit comptent pour le mois suivant. Null = mois calendaire. */
   payday: number | null;
+  /** Premier mois du report : à partir du suivant, chaque mois reçoit ce qui restait au précédent. Null = pas de report. */
+  carryFrom: MonthKey | null;
   contingencyMonthly: Cents;
 }
 
@@ -134,6 +136,8 @@ export interface MonthBudget {
   savings: Cents;
   wishes: Cents;
   vouchers: Cents;
+  /** Ce qui restait à la fin du mois précédent (négatif s'il finissait à découvert). */
+  carryIn: Cents;
   remaining: Cents;
   lines: ResolvedLine[];
   wishShares: WishShare[];

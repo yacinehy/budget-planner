@@ -129,6 +129,12 @@ function Hero({ budget }: { budget: MonthBudget }) {
         <p className="font-medium">
           {over ? `Tu es à découvert de ${formatEuros(-budget.remaining)} ce mois-ci.` : `Soit ${formatEuros(perDay)} par jour sur le mois.`}
         </p>
+        {budget.carryIn !== 0 && (
+          <p className="mt-1 text-sm opacity-85">
+            Dont {budget.carryIn > 0 ? "+" : "−"}
+            {formatEuros(Math.abs(budget.carryIn))} reportés de {formatMonth(addMonths(budget.month, -1)).split(" ")[0]}
+          </p>
+        )}
         {!over && income > 0 && (
           <>
             <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/25" aria-hidden="true">

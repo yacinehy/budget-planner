@@ -198,7 +198,7 @@ export function unexpectedSpentIn(data: Pick<BudgetData, "unexpected" | "payday"
  * − envies du mois + bons applicables.
  * Les bons sont étalés comme l'envie qu'ils financent, pour que chaque mois reste cohérent.
  */
-export function computeMonth(data: BudgetData, month: MonthKey): MonthBudget {
+function computeOwnMonth(data: BudgetData, month: MonthKey): MonthBudget {
   const lines = resolveLines(data.items, data.overrides, month);
   const income = sumLines(lines, "income");
   const oneOffIncome = oneOffIn(data, month).reduce((acc, r) => acc + r.amount_cents, 0);
@@ -239,11 +239,42 @@ export function computeMonth(data: BudgetData, month: MonthKey): MonthBudget {
     savings,
     wishes: wishesTotal,
     vouchers: vouchersTotal,
+    carryIn: 0,
     remaining: income + oneOffIncome - expenses - savings - pocketsAllocated - unexpectedCharged - wishesTotal + vouchersTotal,
     lines,
     wishShares,
     voucherUses,
   };
+}
+
+/**
+ * Ce qui reste vraiment à la fin d'un mois : la provision non dépensée est libérée,
+ * seules les dépenses réelles comptent.
+ */
+function closingOf(own: MonthBudget): Cents {
+  return own.remaining + own.unexpectedCharged - own.unexpectedSpent;
+}
+
+/** Garde-fou : on ne remonte pas le report au-delà de 10 ans. */
+const MAX_CARRY_MONTHS = 120;
+
+/** Report reçu par `month` : la somme de ce qui restait à la fin de chaque mois depuis `carryFrom`. */
+export function carryInto(data: BudgetData, month: MonthKey): Cents {
+  if (!data.carryFrom || month <= data.carryFrom) return 0;
+  const from = monthDiff(data.carryFrom, month) > MAX_CARRY_MONTHS ? addMonths(month, -MAX_CARRY_MONTHS) : data.carryFrom;
+  let carry = 0;
+  for (let m = from; m < month; m = addMonths(m, 1)) carry += closingOf(computeOwnMonth(data, m));
+  return carry;
+}
+
+/**
+ * Reste à vivre = report du mois précédent + revenus + rentrées ponctuelles − charges − virements d'épargne − pockets
+ * − max(dépenses, provision) − envies du mois + bons applicables.
+ */
+export function computeMonth(data: BudgetData, month: MonthKey): MonthBudget {
+  const own = computeOwnMonth(data, month);
+  const carryIn = carryInto(data, month);
+  return { ...own, carryIn, remaining: own.remaining + carryIn };
 }
 
 // ───────────────────────── Simulation ─────────────────────────
@@ -333,7 +364,8 @@ export function projectSavings(
 
   for (let m = addMonths(startMonth, 1); m <= end; m = addMonths(m, 1)) {
     const budget = computeMonth(data, m);
-    const added = budget.savings + (withLeftover ? budget.remaining : 0);
+    // Seul le résultat propre du mois part en épargne : le report vient du mois d'avant, déjà compté.
+    const added = budget.savings + (withLeftover ? budget.remaining - budget.carryIn : 0);
     balance += added;
     if (m >= oldest) points.push({ month: m, amount: balance, kind: "projected", added });
   }
