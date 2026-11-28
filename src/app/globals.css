@@ -1,0 +1,476 @@
+@import "tailwindcss";
+
+/* ───────────── Direction « Encre de banque » ─────────────
+   Papier sécurisé gris-vert, encre vert billet, rouge tampon, jaune surligneur.
+   Big Shoulders pour les chiffres et titres, Schibsted Grotesk pour le texte. */
+
+@theme {
+  --color-paper: #e8ece3;
+  --color-paper-deep: #dbe1d3;
+  --color-ink: #121a16;
+  --color-ink-soft: #46544b;
+  --color-note: #0e3b2c;
+  --color-note-deep: #0a2c21;
+  --color-note-line: #8fb5a1;
+  --color-stamp: #d8392b;
+  --color-stamp-ink: #a52417;
+  --color-marker: #f2cf3a;
+  --color-rule: rgb(18 26 22 / 0.16);
+
+  --font-display: var(--font-big-shoulders), "Arial Narrow", sans-serif;
+  --font-body: var(--font-schibsted), system-ui, sans-serif;
+
+  --ease-ink: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  html {
+    background: var(--color-paper);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    font-size: 1rem;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Trame du papier : fines ondulations façon fond de chèque, très discrètes. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.5;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='16' viewBox='0 0 120 16'%3E%3Cpath d='M0 8 Q15 2 30 8 T60 8 T90 8 T120 8' fill='none' stroke='%230e3b2c' stroke-opacity='.07' stroke-width='.8'/%3E%3C/svg%3E");
+  }
+
+  ::selection {
+    background: var(--color-marker);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-marker);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px var(--color-ink);
+    border-radius: 2px;
+  }
+}
+
+/* Composants : dans la couche components pour que les utilitaires Tailwind puissent les surcharger. */
+@layer components {
+  .num {
+    font-family: var(--font-display);
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings: "tnum" 1, "lnum" 1;
+    letter-spacing: 0.01em;
+  }
+
+  .display {
+    font-family: var(--font-display);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    line-height: 0.9;
+  }
+
+  .eyebrow {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  /* ───────────── Panneau billet (héros) ───────────── */
+
+  .note-panel {
+    --panel-bg: var(--color-note);
+    --panel-fg: var(--color-paper);
+    --panel-line: var(--color-note-line);
+    background: var(--panel-bg);
+    color: var(--panel-fg);
+    transition: background-color 500ms var(--ease-ink);
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+  }
+
+  .note-panel[data-over="true"] {
+    --panel-bg: var(--color-stamp-ink);
+    --panel-line: #f3b3aa;
+  }
+
+  /* Liseré intérieur, comme le cadre d'un billet. */
+  .note-panel::after {
+    content: "";
+    position: absolute;
+    inset: 10px;
+    border: 1px solid color-mix(in srgb, var(--panel-line) 45%, transparent);
+    outline: 1px solid color-mix(in srgb, var(--panel-line) 25%, transparent);
+    outline-offset: 3px;
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  .rosette {
+    color: var(--panel-line);
+    transition: transform 1100ms var(--ease-ink), color 500ms;
+    will-change: transform;
+  }
+
+  .hero-amount {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums lining-nums;
+    font-size: clamp(4.75rem, 25vw, 10.5rem);
+    line-height: 0.82;
+    letter-spacing: -0.01em;
+  }
+
+  @media (min-width: 1024px) {
+    .hero-amount {
+      font-size: clamp(6rem, 11vw, 11.5rem);
+    }
+  }
+
+  .hero-amount .cents {
+    font-size: 0.34em;
+    vertical-align: 1.45em;
+    margin-left: 0.04em;
+    opacity: 0.75;
+  }
+
+  .hero-amount .currency {
+    font-size: 0.42em;
+    vertical-align: 1.05em;
+    margin-left: 0.08em;
+    font-weight: 600;
+  }
+
+  /* Le coup de tampon « À découvert ». */
+  .stamp {
+    display: inline-block;
+    font-family: var(--font-display);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    padding: 0.25em 0.6em 0.2em;
+    border: 3px double currentColor;
+    color: var(--color-paper);
+    transform: rotate(-7deg);
+    animation: stamp-in 420ms var(--ease-ink) both;
+  }
+
+  @keyframes stamp-in {
+    0% {
+      opacity: 0;
+      transform: rotate(-16deg) scale(1.9);
+    }
+    70% {
+      opacity: 1;
+      transform: rotate(-6deg) scale(0.94);
+    }
+    100% {
+      transform: rotate(-7deg) scale(1);
+    }
+  }
+
+  /* Lignes de la formule dans le panneau. */
+  .formula-term {
+    position: relative;
+    color: inherit;
+    text-decoration: none;
+    transition: background-color 160ms;
+  }
+
+  .formula-term[aria-current="page"] .formula-label {
+    background: var(--color-marker);
+    color: var(--color-ink);
+    padding: 0.05em 0.3em;
+    margin-inline: -0.3em;
+    box-decoration-break: clone;
+  }
+
+  .note-panel[data-over="true"] .formula-term[aria-current="page"] .formula-label {
+    color: var(--color-ink);
+  }
+
+  /* ───────────── Grand livre (listes) ───────────── */
+
+  .ledger-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, auto) 1fr auto;
+    align-items: baseline;
+    gap: 0.6rem;
+  }
+
+  .ledger-row .leader {
+    border-bottom: 2px dotted var(--color-rule);
+    transform: translateY(-0.3em);
+    transition: border-color 160ms;
+  }
+
+  .ledger-row:hover .leader,
+  .ledger-row:focus-within .leader {
+    border-bottom-color: var(--color-note);
+  }
+
+  .just-added {
+    animation: marker-fade 1600ms ease-out;
+  }
+
+  @keyframes marker-fade {
+    0%,
+    30% {
+      background-color: color-mix(in srgb, var(--color-marker) 70%, transparent);
+    }
+    100% {
+      background-color: transparent;
+    }
+  }
+
+  /* ───────────── Ticket (bon d'achat) ───────────── */
+
+  .ticket {
+    --notch: 9px;
+    background: var(--color-marker);
+    color: var(--color-ink);
+    /* Bord perforé à gauche + encoches de la souche. */
+    -webkit-mask:
+      radial-gradient(circle at 0 50%, transparent 5px, #000 5.5px) 0 0 / 100% 16px repeat-y,
+      linear-gradient(#000, #000);
+    -webkit-mask-composite: source-in;
+    mask:
+      radial-gradient(circle at 0 50%, transparent 5px, #000 5.5px) 0 0 / 100% 16px repeat-y;
+    transition: transform 220ms var(--ease-ink);
+  }
+
+  .ticket[data-state="expired"],
+  .ticket[data-state="used"] {
+    background: var(--color-paper-deep);
+    color: var(--color-ink-soft);
+  }
+
+  .ticket-stub {
+    border-left: 2px dashed rgb(18 26 22 / 0.35);
+  }
+
+  /* ───────────── Champs ───────────── */
+
+  .field {
+    width: 100%;
+    background: transparent;
+    border: 0;
+    border-bottom: 2px solid var(--color-ink);
+    padding: 0.55rem 0.1rem 0.4rem;
+    font: inherit;
+    color: inherit;
+    border-radius: 0;
+    transition: border-color 160ms, background-color 160ms;
+  }
+
+  .field:hover {
+    background: rgb(18 26 22 / 0.03);
+  }
+
+  .field:focus-visible {
+    outline: none;
+    box-shadow: none;
+    border-bottom-color: var(--color-note);
+    background: color-mix(in srgb, var(--color-marker) 22%, transparent);
+  }
+
+  .field[aria-invalid="true"] {
+    border-bottom-color: var(--color-stamp-ink);
+  }
+
+  .field.num {
+    font-size: 1.35rem;
+    font-weight: 700;
+  }
+
+  select.field {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23121a16' stroke-width='2'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.2rem center;
+    padding-right: 1.4rem;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1.1rem;
+    font: inherit;
+    font-weight: 700;
+    border: 2px solid var(--color-ink);
+    background: var(--color-ink);
+    color: var(--color-paper);
+    cursor: pointer;
+    transition: transform 120ms var(--ease-ink), background-color 160ms, color 160ms;
+  }
+
+  .btn:hover {
+    background: var(--color-note);
+    border-color: var(--color-note);
+  }
+
+  .btn:active {
+    transform: translateY(1px) scale(0.98);
+  }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--color-ink);
+  }
+
+  .btn-ghost:hover {
+    background: var(--color-ink);
+    color: var(--color-paper);
+    border-color: var(--color-ink);
+  }
+
+  .btn-danger {
+    background: transparent;
+    color: var(--color-stamp-ink);
+    border-color: var(--color-stamp-ink);
+  }
+
+  .btn-danger:hover {
+    background: var(--color-stamp-ink);
+    color: var(--color-paper);
+    border-color: var(--color-stamp-ink);
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  /* Choix segmentés (portée d'une modification, statut d'une envie). */
+  .segmented {
+    display: inline-flex;
+    flex-wrap: wrap;
+    border: 2px solid var(--color-ink);
+  }
+
+  .segmented label {
+    position: relative;
+    cursor: pointer;
+  }
+
+  .segmented input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    cursor: pointer;
+  }
+
+  .segmented span {
+    display: block;
+    padding: 0.45rem 0.8rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    transition: background-color 140ms, color 140ms;
+  }
+
+  .segmented label + label span {
+    border-left: 2px solid var(--color-ink);
+  }
+
+  .segmented input:checked + span {
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+
+  .segmented input:focus-visible + span {
+    outline: 3px solid var(--color-marker);
+    outline-offset: -5px;
+  }
+
+  /* Case « tampon » de la simulation. */
+  .pick {
+    appearance: none;
+    flex: none;
+    width: 1.9rem;
+    height: 1.9rem;
+    border: 2px solid var(--color-ink);
+    display: grid;
+    place-content: center;
+    cursor: pointer;
+    background: transparent;
+    transition: background-color 140ms;
+  }
+
+  .pick::after {
+    content: "";
+    width: 0.95rem;
+    height: 0.55rem;
+    border-left: 3px solid var(--color-paper);
+    border-bottom: 3px solid var(--color-paper);
+    transform: rotate(-45deg) translate(1px, -2px) scale(0);
+    transition: transform 180ms var(--ease-ink);
+  }
+
+  .pick:checked {
+    background: var(--color-note);
+    border-color: var(--color-note);
+  }
+
+  .pick:checked::after {
+    transform: rotate(-45deg) translate(1px, -2px) scale(1);
+  }
+
+  /* Barre de la provision pour imprévus. */
+  .gauge {
+    position: relative;
+    height: 1.1rem;
+    background: var(--color-paper-deep);
+    overflow: visible;
+  }
+
+  .gauge-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: var(--color-note);
+    transition: width 700ms var(--ease-ink), background-color 300ms;
+  }
+
+  .gauge[data-over="true"] .gauge-fill {
+    background: var(--color-stamp-ink);
+  }
+
+  .gauge-mark {
+    position: absolute;
+    top: -0.4rem;
+    bottom: -0.4rem;
+    width: 3px;
+    background: var(--color-ink);
+    transform: translateX(-1.5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
