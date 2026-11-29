@@ -6,8 +6,12 @@ import { getSupabase } from "@/lib/supabase/client";
 
 type Mode = "signin" | "signup";
 
+/** Les inscriptions sont fermées en ligne (appli perso) ; NEXT_PUBLIC_ALLOW_SIGNUP=true les rouvre. */
+const SIGNUP_OPEN = process.env.NEXT_PUBLIC_ALLOW_SIGNUP === "true";
+
 const ERRORS: Record<string, string> = {
   invalid_credentials: "E-mail ou mot de passe incorrect.",
+  signup_disabled: "Les inscriptions sont fermées.",
   user_already_exists: "Un compte existe déjà avec cet e-mail. Connecte-toi.",
   weak_password: "Mot de passe trop court : 8 caractères minimum.",
   email_not_confirmed: "Confirme ton e-mail avant de te connecter.",
@@ -36,7 +40,9 @@ export function SignInForm() {
       return;
     }
     if (!data.session) {
-      setError("Compte créé. Ouvre le lien reçu par e-mail pour l'activer, puis connecte-toi.");
+      setError(
+        "Compte créé. Ouvre le lien reçu par e-mail pour l'activer, puis connecte-toi.",
+      );
       setMode("signin");
       return;
     }
@@ -48,9 +54,13 @@ export function SignInForm() {
   return (
     <form onSubmit={submit} className="space-y-6" noValidate={false}>
       <div>
-        <h1 className="display text-3xl">{isSignup ? "Créer mon compte" : "Me connecter"}</h1>
+        <h1 className="display text-3xl">
+          {isSignup ? "Créer mon compte" : "Me connecter"}
+        </h1>
         <p className="mt-2 text-ink-soft">
-          {isSignup ? "Un e-mail et un mot de passe suffisent." : "Connecte-toi pour retrouver ton budget."}
+          {isSignup
+            ? "Un e-mail et un mot de passe suffisent."
+            : "Connecte-toi pour retrouver ton budget."}
         </p>
       </div>
 
@@ -58,7 +68,15 @@ export function SignInForm() {
         <label htmlFor="email" className="label">
           E-mail
         </label>
-        <input id="email" type="email" autoComplete="email" required className="field" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input
+          id="email"
+          type="email"
+          autoComplete="email"
+          required
+          className="field"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
       </div>
       <div>
         <label htmlFor="password" className="label">
@@ -77,7 +95,10 @@ export function SignInForm() {
       </div>
 
       {error && (
-        <p role="alert" className="rounded-xl bg-loss-soft px-4 py-3 text-sm font-semibold text-loss">
+        <p
+          role="alert"
+          className="rounded-xl bg-loss-soft px-4 py-3 text-sm font-semibold text-loss"
+        >
           {error}
         </p>
       )}
@@ -86,19 +107,21 @@ export function SignInForm() {
         {busy ? "Un instant…" : isSignup ? "Créer mon compte" : "Me connecter"}
       </button>
 
-      <p className="text-center text-sm">
-        {isSignup ? "Déjà un compte ?" : "Pas encore de compte ?"}{" "}
-        <button
-          type="button"
-          className="link"
-          onClick={() => {
-            setMode(isSignup ? "signin" : "signup");
-            setError(null);
-          }}
-        >
-          {isSignup ? "Me connecter" : "Créer un compte"}
-        </button>
-      </p>
+      {SIGNUP_OPEN && (
+        <p className="text-center text-sm">
+          {isSignup ? "Déjà un compte ?" : "Pas encore de compte ?"}{" "}
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              setMode(isSignup ? "signin" : "signup");
+              setError(null);
+            }}
+          >
+            {isSignup ? "Me connecter" : "Créer un compte"}
+          </button>
+        </p>
+      )}
     </form>
   );
 }

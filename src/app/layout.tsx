@@ -18,6 +18,8 @@ const body = Instrument_Sans({
 export const metadata: Metadata = {
   title: "Reste à vivre",
   description: "Ce qu'il me reste ce mois-ci, après revenus, charges, imprévus et envies.",
+  // Ajouté à l'écran d'accueil d'un iPhone, le site s'ouvre en plein écran.
+  appleWebApp: { capable: true, title: "Reste à vivre", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

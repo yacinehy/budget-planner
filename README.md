@@ -86,11 +86,31 @@ Dans Vercel (Settings → Environment Variables) : `NEXT_PUBLIC_SUPABASE_URL` et
 
 ### Sauvegarde
 
+Chaque soir à 21 h, le Mac sauvegarde la base en ligne dans `backups/en-ligne/AAAA-MM-JJ.tar.gz` (une archive de CSV par table, comptes compris ; les 30 dernières sont gardées). Si le Mac dort à 21 h, la sauvegarde part au réveil. Journal : `backups/en-ligne/backup.log`.
+
 ```bash
-npx supabase db dump --remote --data-only -s public -f backups/en-ligne-$(date +%Y%m%d).sql
+./scripts/backup-prod.sh                                         # sauvegarde à la main
+launchctl print gui/$(id -u)/com.reste-a-vivre.backup | grep state  # tâche programmée
+```
+
+La tâche est décrite dans `~/Library/LaunchAgents/com.reste-a-vivre.backup.plist`. Le script lit `SUPABASE_DB_PASSWORD` et `SUPABASE_POOLER_URL` dans `.env.local`.
+
+Restaurer une table depuis une archive (exemple) :
+
+```bash
+tar -xzf backups/en-ligne/2026-11-29.tar.gz -C /tmp/restauration
+psql "$SUPABASE_POOLER_URL" -c "\copy public.recurring_items from '/tmp/restauration/public.recurring_items.csv' with csv header"
 ```
 
 Le dossier `backups/` n'est jamais commité ni envoyé à Vercel (`.gitignore`, `.vercelignore`). Il contient des données personnelles.
+
+### Inscriptions
+
+Les inscriptions sont fermées sur la base en ligne : seuls les comptes existants peuvent se connecter, et la page de connexion ne propose plus d'en créer. Pour les rouvrir : `enable_signup` à `true` dans la configuration Auth du projet Supabase, et `NEXT_PUBLIC_ALLOW_SIGNUP=true` dans les variables Vercel.
+
+### Sur le téléphone
+
+Ouvre le site dans Safari, puis Partager › Sur l'écran d'accueil : il s'ouvre ensuite en plein écran, avec son icône.
 
 ### Repartir de zéro sur un autre Supabase
 

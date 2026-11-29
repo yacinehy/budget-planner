@@ -43,5 +43,6 @@ function redirectKeepingCookies(request: NextRequest, from: NextResponse, to: st
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)"],
+  // Icônes et manifeste restent publics : le téléphone les lit avant toute connexion.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icon|apple-icon|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)"],
 };
