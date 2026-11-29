@@ -1,0 +1,10 @@
+# Jamais envoyé à Vercel : sauvegardes de la base, secrets, fichiers locaux.
+backups/
+.env*
+!.env.example
+supabase/.temp/
+supabase/snippets/
+node_modules/
+.next/
+coverage/
+tsconfig.tsbuildinfo

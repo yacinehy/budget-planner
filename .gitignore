@@ -44,3 +44,6 @@ next-env.d.ts
 # supabase (fichiers locaux du CLI)
 supabase/.branches
 supabase/.temp
+
+# Sauvegardes de la base (données personnelles, ne jamais commiter)
+/backups/
