@@ -21,6 +21,7 @@ import { GiftCard } from "../gift-card";
 import { MoneySplit } from "../money-split";
 import { ProjectionChart } from "../projection-chart";
 import { SavingsChart } from "../savings-chart";
+import { StartSetup } from "../start-setup";
 import { MovementRow, useMovements } from "../spend";
 import { Card, EmptyNote } from "../ui";
 
@@ -35,7 +36,11 @@ export function DashboardScreen() {
   const { data, month } = useBudget();
   const { saved } = useMonthBudget();
   const previous = useMemo(() => computeMonth(data, addMonths(month, -1)), [data, month]);
+  // Avant le mois de départ, il n'y a rien de fiable à comparer.
+  const compare = !data.start || month > data.start.month;
   const projection = useMemo(() => projectMonths(data, month, HORIZON), [data, month]);
+
+  if (!data.start) return <Welcome />;
 
   return (
     <>
@@ -48,16 +53,22 @@ export function DashboardScreen() {
           <Kpi
             label="Entrées"
             value={inflow(saved)}
-            previous={inflow(previous)}
+            previous={compare ? inflow(previous) : 0}
             prevMonth={previous.month}
             rising="good"
             href="/budget"
-            note={saved.oneOffIncome > 0 ? `Dont ${formatEuros(saved.oneOffIncome)} de rentrées en plus` : "Tes revenus du mois"}
+            note={
+              saved.opening !== null
+                ? "Ta situation de départ"
+                : saved.oneOffIncome > 0
+                  ? `Dont ${formatEuros(saved.oneOffIncome)} de rentrées en plus`
+                  : "Tes revenus du mois"
+            }
           />
           <Kpi
             label="Sorties"
             value={outflow(saved)}
-            previous={outflow(previous)}
+            previous={compare ? outflow(previous) : 0}
             prevMonth={previous.month}
             rising="bad"
             href="/mouvements"
@@ -89,6 +100,23 @@ export function DashboardScreen() {
         </div>
       </div>
     </>
+  );
+}
+
+/** Premier lancement : on part de la situation réelle du moment, pas d'un mois reconstitué. */
+function Welcome() {
+  return (
+    <div className="mx-auto max-w-2xl pt-4">
+      <h1 className="display text-[clamp(2rem,7vw,2.75rem)]">Bienvenue</h1>
+      <p className="mt-1 text-ink-soft">
+        Ton mois a sans doute déjà commencé : ta paie est tombée, tu as déjà fait des achats. Plutôt que de tout reconstituer, pars de ce qu&apos;il te reste
+        aujourd&apos;hui.
+      </p>
+      <section className="card mt-6 p-5 sm:p-7" aria-label="Situation de départ">
+        <h2 className="display mb-5 text-xl">Ta situation de départ</h2>
+        <StartSetup askSavings />
+      </section>
+    </div>
   );
 }
 
@@ -129,6 +157,7 @@ function Hero({ budget }: { budget: MonthBudget }) {
         <p className="font-medium">
           {over ? `Tu es à découvert de ${formatEuros(-budget.remaining)} ce mois-ci.` : `Soit ${formatEuros(perDay)} par jour sur le mois.`}
         </p>
+        {budget.opening !== null && <p className="mt-1 text-sm opacity-85">Mois de départ : {formatEuros(budget.opening)} déclarés au début</p>}
         {budget.carryIn !== 0 && (
           <p className="mt-1 text-sm opacity-85">
             Dont {budget.carryIn > 0 ? "+" : "−"}
@@ -187,18 +216,21 @@ function Kpi({
   );
 }
 
+/** L'épargne au mois affiché : le relevé s'il y en a un ce mois-là, sinon la projection avec les virements prévus. */
 function SavingsKpi() {
-  const { data, thisMonth } = useBudget();
+  const { data, thisMonth, month } = useBudget();
   const { saved } = useMonthBudget();
-  
-  const { latest, points } = useMemo(() => projectSavings(data, thisMonth, { horizon: 12, history: 3 }), [data, thisMonth]);
+  const { latest, points } = useMemo(() => projectSavings(data, month, { horizon: 12, history: 3 }), [data, month]);
+  const atMonth = points.findLast((p) => p.month <= month);
+  const value = atMonth?.amount ?? latest?.amount_cents ?? 0;
+  const projected = atMonth?.kind === "projected" && latest !== null;
   const hasCurve = points.some((p) => p.amount !== 0);
   const inAYear = points.at(-1)?.amount ?? 0;
 
   return (
     <Link href="/epargne" className="card col-span-2 flex flex-col gap-3 p-5 transition-shadow hover:shadow-lg sm:col-span-1">
-      <p className="text-sm font-medium text-ink-soft">De côté</p>
-      <p className="num text-2xl font-bold xl:text-3xl">{formatEuros(latest?.amount_cents ?? 0)}</p>
+      <p className="text-sm font-medium text-ink-soft">{projected ? `De côté fin ${formatMonth(month).split(" ")[0]} (prévu)` : "De côté"}</p>
+      <p className="num text-2xl font-bold xl:text-3xl">{formatEuros(value)}</p>
       {hasCurve ? (
         <div aria-hidden="true" className="pointer-events-none -mx-1">
           <SavingsChart points={points} today={thisMonth} label="Épargne sur un an" height={40} compact />
@@ -207,7 +239,8 @@ function SavingsKpi() {
         <p className="text-xs text-ink-soft">Note ce que tu as de côté pour suivre ta courbe.</p>
       )}
       <p className="mt-auto border-t border-line pt-3 text-xs text-ink-soft">
-        {hasCurve ? `${formatEuros(inAYear)} dans un an` : saved.savings > 0 ? `+${formatEuros(saved.savings)} par mois prévus` : "Aucun virement prévu"}
+        {saved.savings > 0 ? `+${formatEuros(saved.savings)} de virements ce mois-ci · ` : ""}
+        {hasCurve ? `${formatEuros(inAYear)} un an plus tard` : "Aucun virement prévu"}
       </p>
     </Link>
   );

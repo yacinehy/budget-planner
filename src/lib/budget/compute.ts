@@ -199,14 +199,23 @@ export function unexpectedSpentIn(data: Pick<BudgetData, "unexpected" | "payday"
  * Les bons sont étalés comme l'envie qu'ils financent, pour que chaque mois reste cohérent.
  */
 function computeOwnMonth(data: BudgetData, month: MonthKey): MonthBudget {
-  const lines = resolveLines(data.items, data.overrides, month);
-  const income = sumLines(lines, "income");
-  const oneOffIncome = oneOffIn(data, month).reduce((acc, r) => acc + r.amount_cents, 0);
-  const expenses = sumLines(lines, "expense");
-  const savings = sumLines(lines, "saving");
+  // Mois de départ : le montant déclaré tient lieu de revenus, charges et épargne (déjà passés),
+  // et seuls les mouvements notés à partir du jour de la déclaration comptent.
+  const start = data.start?.month === month ? data.start : null;
+  const counts = (date: string) => !start || date >= start.date;
 
-  const unexpectedSpent = unexpectedSpentIn(data, month);
-  const contingency = data.contingencyMonthly;
+  const lines = resolveLines(data.items, data.overrides, month);
+  const income = start ? start.amountCents : sumLines(lines, "income");
+  const oneOffIncome = oneOffIn(data, month)
+    .filter((r) => counts(r.received_on))
+    .reduce((acc, r) => acc + r.amount_cents, 0);
+  const expenses = start ? 0 : sumLines(lines, "expense");
+  const savings = start ? 0 : sumLines(lines, "saving");
+
+  const unexpectedSpent = expensesIn(data, month)
+    .filter((u) => counts(u.spent_on))
+    .reduce((acc, u) => acc + u.amount_cents, 0);
+  const contingency = start ? 0 : data.contingencyMonthly;
   const unexpectedCharged = Math.max(unexpectedSpent, contingency);
 
   const pockets = pocketsFor(data, month);
@@ -240,6 +249,7 @@ function computeOwnMonth(data: BudgetData, month: MonthKey): MonthBudget {
     wishes: wishesTotal,
     vouchers: vouchersTotal,
     carryIn: 0,
+    opening: start ? start.amountCents : null,
     remaining: income + oneOffIncome - expenses - savings - pocketsAllocated - unexpectedCharged - wishesTotal + vouchersTotal,
     lines,
     wishShares,
@@ -260,8 +270,11 @@ const MAX_CARRY_MONTHS = 120;
 
 /** Report reçu par `month` : la somme de ce qui restait à la fin de chaque mois depuis `carryFrom`. */
 export function carryInto(data: BudgetData, month: MonthKey): Cents {
-  if (!data.carryFrom || month <= data.carryFrom) return 0;
-  const from = monthDiff(data.carryFrom, month) > MAX_CARRY_MONTHS ? addMonths(month, -MAX_CARRY_MONTHS) : data.carryFrom;
+  if (!data.carryFrom) return 0;
+  // Rien n'est reporté depuis un mois antérieur à la situation de départ.
+  const origin = data.start && data.start.month > data.carryFrom ? data.start.month : data.carryFrom;
+  if (month <= origin) return 0;
+  const from = monthDiff(origin, month) > MAX_CARRY_MONTHS ? addMonths(month, -MAX_CARRY_MONTHS) : origin;
   let carry = 0;
   for (let m = from; m < month; m = addMonths(m, 1)) carry += closingOf(computeOwnMonth(data, m));
   return carry;

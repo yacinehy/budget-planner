@@ -15,6 +15,8 @@ export function MovementsScreen() {
   const { month, data } = useBudget();
   const movements = useMovements(month);
   const period = budgetPeriod(month, data.payday);
+  // Mois de départ : on compte à partir de la déclaration, sans provision.
+  const isStart = data.start?.month === month;
   const [filter, setFilter] = useState<Filter>("all");
   const [flashId, flash] = useFlash();
   const monthName = formatMonth(month).split(" ")[0];
@@ -26,12 +28,12 @@ export function MovementsScreen() {
   return (
     <>
       <ScreenHeader title="Mouvements">
-        Ce que tu dépenses au jour le jour et l&apos;argent qui rentre en plus, du {formatDay(period.start).toLowerCase()} au {formatDay(period.end).toLowerCase()}. Chaque ligne met ton reste à vivre à jour.
+        Ce que tu dépenses au jour le jour et l&apos;argent qui rentre en plus, du {formatDay(isStart ? data.start!.date : period.start).toLowerCase()} au {formatDay(period.end).toLowerCase()}. Chaque ligne met ton reste à vivre à jour.
       </ScreenHeader>
 
       <div className="grid gap-4 lg:grid-cols-12 lg:gap-5">
         <div className="grid gap-4 sm:grid-cols-2 lg:col-span-12 lg:gap-5">
-          <ProvisionCard spent={spent} monthName={monthName} />
+          <ProvisionCard spent={spent} monthName={monthName} isStart={isStart} />
           <section className="card p-5" aria-label={`Rentrées de ${monthName}`}>
             <p className="text-sm font-medium text-ink-soft">Rentrées en {monthName}</p>
             <p className="num mt-1 text-3xl font-bold text-gain">+{formatEuros(received)}</p>
@@ -106,9 +108,9 @@ function ByDay({ movements, flashId }: { movements: Movement[]; flashId: string 
  * Dépenses du mois face à la provision : la provision est retenue d'avance dans le reste à vivre,
  * les dépenses ne comptent en plus qu'une fois qu'elles la dépassent.
  */
-function ProvisionCard({ spent, monthName }: { spent: Cents; monthName: string }) {
+function ProvisionCard({ spent, monthName, isStart }: { spent: Cents; monthName: string; isStart: boolean }) {
   const { data, setContingency } = useBudget();
-  const provision = data.contingencyMonthly;
+  const provision = isStart ? 0 : data.contingencyMonthly;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<number | null>(provision);
   const over = provision > 0 && spent > provision;
@@ -144,7 +146,9 @@ function ProvisionCard({ spent, monthName }: { spent: Cents; monthName: string }
       ) : (
         <>
           <p className={`mt-3 text-sm ${over ? "font-semibold text-loss" : "text-ink-soft"}`}>
-            {provision === 0
+            {isStart
+              ? "Mois de départ : chaque dépense notée depuis ta situation de départ est déduite directement."
+              : provision === 0
               ? "Chaque dépense est déduite directement."
               : over
                 ? `Prévision dépassée de ${formatEuros(spent - provision)}.`

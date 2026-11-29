@@ -45,7 +45,11 @@ export function useMovements(month: MonthKey): Movement[] {
       cents: r.amount_cents,
       date: r.received_on,
     }));
-    return [...out, ...inc].sort((a, b) => b.date.localeCompare(a.date) || a.label.localeCompare(b.label));
+    // Mois de départ : ce qui précède la déclaration est déjà compris dans le montant de départ.
+    const start = data.start?.month === month ? data.start.date : null;
+    return [...out, ...inc]
+      .filter((m) => !start || m.date >= start)
+      .sort((a, b) => b.date.localeCompare(a.date) || a.label.localeCompare(b.label));
   }, [data, month]);
 }
 

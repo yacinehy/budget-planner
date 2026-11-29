@@ -5,7 +5,8 @@ import { useState, type FormEvent } from "react";
 import { addMonths, budgetPeriod, formatEuros, formatMonth, type PocketBudget } from "@/lib/budget";
 import { useBudget } from "@/lib/store/budget-store";
 import { useMonthBudget } from "@/lib/store/use-month-budget";
-import { LinesSection } from "../lines";
+import { LinesSection, useLines } from "../lines";
+import { StartSetup } from "../start-setup";
 import { Card, ConfirmDelete, EmptyNote, MoneyField, ScreenHeader, TextField, useFlash } from "../ui";
 
 /** Le plan du mois : ce qui revient chaque mois, et les pockets que je prévois pour ce mois-ci. */
@@ -22,14 +23,15 @@ export function BudgetScreen() {
 
       <div className="grid gap-4 lg:grid-cols-12 lg:gap-5">
         <Summary />
+        <StartCard />
         <Payday />
         <CarryOver />
 
-        <Card title="Revenus" aside={<Total value={saved.income} />} className="lg:col-span-6">
+        <Card title="Revenus" aside={<LinesTotal kind="income" />} className="lg:col-span-6">
           <LinesSection kind="income" />
         </Card>
 
-        <Card title="Charges fixes" aside={<Total value={saved.expenses} />} className="lg:col-span-6">
+        <Card title="Charges fixes" aside={<LinesTotal kind="expense" />} className="lg:col-span-6">
           <LinesSection kind="expense" />
         </Card>
 
@@ -55,7 +57,7 @@ function Payday() {
   const period = budgetPeriod(month, data.payday);
 
   return (
-    <section className="card flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-5 lg:col-span-6" aria-label="Jour de paie">
+    <section className="card flex flex-col justify-between gap-3 p-5 lg:col-span-4" aria-label="Jour de paie">
       <div>
         <p className="font-medium">
           {data.payday ? `Ta paie arrive le ${data.payday} du mois` : "Tu suis les mois du calendrier"}
@@ -115,7 +117,7 @@ function CarryOver() {
   const prev = addMonths(saved.month, -1);
 
   return (
-    <section className="card flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-5 lg:col-span-6" aria-label="Report du mois précédent">
+    <section className="card flex flex-col justify-between gap-3 p-5 lg:col-span-4" aria-label="Report du mois précédent">
       <div>
         <p className="font-medium">{data.carryFrom ? "Ce qui reste passe au mois suivant" : "Pas de report entre les mois"}</p>
         <p className="text-sm text-ink-soft">
@@ -172,6 +174,42 @@ function CarryOver() {
   );
 }
 
+/** La situation de départ : le premier mois part de ce montant. */
+function StartCard() {
+  const { data } = useBudget();
+  const [editing, setEditing] = useState(false);
+  const start = data.start;
+
+  if (editing) {
+    return (
+      <section className="card p-5 lg:col-span-12" aria-label="Situation de départ">
+        <h2 className="display mb-4 text-xl">Situation de départ</h2>
+        <StartSetup initial={start} onDone={() => setEditing(false)} />
+      </section>
+    );
+  }
+  return (
+    <section className="card flex flex-col justify-between gap-3 p-5 lg:col-span-4" aria-label="Situation de départ">
+      <div>
+        <p className="font-medium">{start ? `Départ en ${formatMonth(start.month)}` : "Pas de situation de départ"}</p>
+        <p className="text-sm text-ink-soft">
+          {start
+            ? `${formatEuros(start.amountCents)} pour vivre, déclarés le ${shortDate(start.date)}. Ce mois-là part de ce montant.`
+            : "Déclare ce qu'il te reste aujourd'hui pour démarrer sur des chiffres justes."}
+        </p>
+      </div>
+      <button type="button" className="btn btn-ghost btn-sm self-start" onClick={() => setEditing(true)}>
+        {start ? "Modifier" : "Déclarer ma situation"}
+      </button>
+    </section>
+  );
+}
+
+/** Total des lignes du mois (au mois de départ, il diffère du calcul, qui part du montant déclaré). */
+function LinesTotal({ kind }: { kind: "income" | "expense" }) {
+  return <Total value={useLines(kind).total} />;
+}
+
 function Total({ value }: { value: number }) {
   return <span className="num ml-auto text-xl font-bold">{formatEuros(value)}</span>;
 }
@@ -180,13 +218,19 @@ function Total({ value }: { value: number }) {
 function Summary() {
   const { saved } = useMonthBudget();
   const free = saved.carryIn + saved.income - saved.expenses - saved.savings - saved.pocketsAllocated;
-  const terms = [
+  const opening = saved.opening;
+  const terms = opening !== null
+    ? [
+        { label: "Situation de départ", value: opening, sign: "" },
+        { label: "Pockets", value: saved.pocketsAllocated, sign: "−", href: "#pockets" },
+      ]
+    : [
     ...(saved.carryIn !== 0 ? [{ label: `Report de ${monthName(addMonths(saved.month, -1))}`, value: saved.carryIn, sign: "" }] : []),
     { label: "Revenus", value: saved.income, sign: saved.carryIn !== 0 ? "+" : "" },
     { label: "Charges fixes", value: saved.expenses, sign: "−" },
     { label: "Épargne", value: saved.savings, sign: "−", href: "/epargne" },
     { label: "Pockets", value: saved.pocketsAllocated, sign: "−", href: "#pockets" },
-  ];
+      ];
 
   return (
     <section className="card p-5 sm:p-6 lg:col-span-12" aria-label="Calcul du mois">
@@ -224,6 +268,12 @@ function Summary() {
           </div>
         </div>
       </div>
+      {opening !== null && (
+        <p className="mt-4 text-sm text-ink-soft">
+          Mois de départ : tes revenus, charges et virements de {monthName(saved.month)} sont déjà compris dans ta situation de départ. Ils comptent à partir
+          de {formatMonth(addMonths(saved.month, 1))}.
+        </p>
+      )}
     </section>
   );
 }

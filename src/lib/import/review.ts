@@ -23,7 +23,8 @@ export interface Review {
  *   pour ne pas la compter deux fois.
  */
 export function reviewStatement(rows: StatementRow[], data: BudgetData, month: MonthKey): Review {
-  const inMonth = rows.filter((r) => budgetMonthOf(r.date, data.payday) === month);
+  const startDate = data.start?.month === month ? data.start.date : null;
+  const inMonth = rows.filter((r) => budgetMonthOf(r.date, data.payday) === month && (!startDate || r.date >= startDate));
   const lines = resolveLines(data.items, data.overrides, month).filter((l) => !l.skipped && l.item.kind !== "pocket");
 
   const reviewed = inMonth.map((row): ReviewedRow => {

@@ -54,12 +54,20 @@ export function BottomTabs({ className = "" }: { className?: string }) {
 }
 
 export function MonthSwitcher() {
-  const { month, setMonth } = useBudget();
+  const { month, setMonth, data } = useBudget();
   const prev = addMonths(month, -1);
+  // Avant la situation de départ, il n'y a rien à montrer.
+  const atStart = data.start !== null && month <= data.start.month;
   const next = addMonths(month, 1);
   return (
     <div className="card flex items-center rounded-full p-1" role="group" aria-label="Mois affiché">
-      <button type="button" onClick={() => setMonth(prev)} className="grid size-9 place-content-center rounded-full text-xl text-ink-soft hover:bg-mist hover:text-ink" aria-label={`Mois précédent (${formatMonth(prev)})`}>
+      <button
+        type="button"
+        onClick={() => setMonth(prev)}
+        disabled={atStart}
+        className="grid size-9 place-content-center rounded-full text-xl text-ink-soft hover:bg-mist hover:text-ink disabled:pointer-events-none disabled:opacity-30"
+        aria-label={atStart ? "Pas de mois avant ton mois de départ" : `Mois précédent (${formatMonth(prev)})`}
+      >
         ‹
       </button>
       <span aria-live="polite" className="min-w-[5.5rem] px-1 text-center text-sm font-semibold capitalize sm:min-w-32">

@@ -64,6 +64,7 @@ const base = (p: Partial<BudgetData> = {}): BudgetData => ({
   savings: [],
   payday: null,
   carryFrom: null,
+  start: null,
   contingencyMonthly: 0,
   ...p,
 });
@@ -441,5 +442,56 @@ describe("report du mois précédent", () => {
   it("ne reporte rien avant le premier mois ni sans réglage", () => {
     expect(computeMonth(data(), "2026-11").carryIn).toBe(0);
     expect(computeMonth(data({ carryFrom: null }), "2026-12").carryIn).toBe(0);
+  });
+});
+
+describe("situation de départ", () => {
+  const data = base({
+    payday: 25,
+    carryFrom: "2026-12",
+    start: { month: "2026-12", date: "2026-11-29", amountCents: 120000 },
+    contingencyMonthly: 10000,
+    items: [
+      item({ id: "salaire", kind: "income", amount_cents: 150000 }),
+      item({ id: "loyer", kind: "expense", amount_cents: 60000 }),
+      item({ id: "livret", kind: "saving", amount_cents: 10000 }),
+    ],
+    unexpected: [
+      { id: "avant", spent_on: "2026-11-27", label: "avant", amount_cents: 5000, category: "autre" },
+      { id: "apres", spent_on: "2026-11-30", label: "après", amount_cents: 2000, category: "autre" },
+    ],
+  });
+
+  it("part du montant déclaré, sans revenus ni charges ni provision, et ignore les dépenses d'avant", () => {
+    const dec = computeMonth(data, "2026-12");
+    expect(dec.opening).toBe(120000);
+    expect(dec.expenses).toBe(0);
+    expect(dec.savings).toBe(0);
+    expect(dec.unexpectedSpent).toBe(2000);
+    expect(dec.remaining).toBe(118000);
+  });
+
+  it("reprend le calcul normal ensuite, avec le report du mois de départ", () => {
+    const jan = computeMonth(data, "2027-01");
+    expect(jan.opening).toBeNull();
+    expect(jan.carryIn).toBe(118000);
+    expect(jan.remaining).toBe(118000 + 150000 - 60000 - 10000 - 10000);
+  });
+
+  it("ne reporte rien d'avant le départ, même si le report démarre plus tôt", () => {
+    expect(computeMonth({ ...data, carryFrom: "2026-10" }, "2026-12").carryIn).toBe(0);
+  });
+});
+
+describe("épargne et jour de paie", () => {
+  it("compte un relevé de fin novembre dans décembre, puis ajoute le virement de janvier", () => {
+    const data = base({
+      payday: 25,
+      savings: [{ id: "r", noted_on: "2026-11-29", amount_cents: 300000 }],
+      items: [item({ id: "livret", kind: "saving", amount_cents: 100000, start_month: "2027-01" })],
+    });
+    const { points } = projectSavings(data, "2027-01", { horizon: 1 });
+    expect(points.find((p) => p.month === "2026-12")?.amount).toBe(300000);
+    expect(points.find((p) => p.month === "2027-01")?.amount).toBe(400000);
   });
 });

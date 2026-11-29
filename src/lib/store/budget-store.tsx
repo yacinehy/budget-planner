@@ -21,6 +21,7 @@ import {
   type RecurringItem,
   type SavingsBalance,
   type SimulationPick,
+  type StartingPoint,
   type UnexpectedExpense,
   type Voucher,
   type WishlistItem,
@@ -59,6 +60,7 @@ const EMPTY: BudgetData = {
   savings: [],
   payday: null,
   carryFrom: null,
+  start: null,
   contingencyMonthly: 0,
 };
 
@@ -98,6 +100,8 @@ interface BudgetStore {
   setPayday: (day: number | null) => Promise<void>;
   /** Active le report à partir de `month` (ce mois ne reçoit rien, les suivants oui), ou le coupe avec null. */
   setCarryFrom: (month: MonthKey | null) => Promise<void>;
+  /** Déclare la situation de départ (le report démarre alors de ce mois) et affiche ce mois. */
+  setStart: (start: StartingPoint) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -128,7 +132,7 @@ async function loadAll(): Promise<BudgetData> {
     sb.from("unexpected_expenses").select("*").order("spent_on", { ascending: false }),
     sb.from("one_off_incomes").select("*").order("received_on", { ascending: false }),
     sb.from("savings_balances").select("*").order("noted_on"),
-    sb.from("user_settings").select("contingency_monthly_cents, pay_day, carry_from").maybeSingle(),
+    sb.from("user_settings").select("contingency_monthly_cents, pay_day, carry_from, start_month, start_date, start_amount_cents").maybeSingle(),
   ]);
   const firstError = [items, overrides, vouchers, wishes, unexpected, oneOff, savings, settings].find((r) => r.error)?.error;
   if (firstError) throw new Error(firstError.message);
@@ -142,6 +146,10 @@ async function loadAll(): Promise<BudgetData> {
     savings: (savings.data ?? []) as SavingsBalance[],
     payday: settings.data?.pay_day ?? null,
     carryFrom: settings.data?.carry_from ?? null,
+    start:
+      settings.data?.start_month && settings.data.start_date && settings.data.start_amount_cents !== null
+        ? { month: settings.data.start_month, date: settings.data.start_date, amountCents: settings.data.start_amount_cents }
+        : null,
     contingencyMonthly: settings.data?.contingency_monthly_cents ?? 0,
   };
 }
@@ -297,6 +305,27 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     [optimistic],
   );
 
+  const setStart = useCallback<BudgetStore["setStart"]>(
+    async (start) => {
+      await optimistic(
+        (d) => ({ ...d, start, carryFrom: start.month }),
+        async () => {
+          const { data: auth } = await getSupabase().auth.getUser();
+          return getSupabase().from("user_settings").upsert({
+            user_id: auth.user?.id,
+            start_month: start.month,
+            start_date: start.date,
+            start_amount_cents: start.amountCents,
+            carry_from: start.month,
+            updated_at: new Date().toISOString(),
+          });
+        },
+      );
+      setMonth(start.month);
+    },
+    [optimistic],
+  );
+
   const setPayday = useCallback<BudgetStore["setPayday"]>(
     async (day) => {
       await optimistic(
@@ -341,9 +370,10 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       setContingency,
       setPayday,
       setCarryFrom,
+      setStart,
       signOut,
     }),
-    [status, error, data, month, today, picks, draftPicks, insert, insertMany, update, remove, setOverride, setContingency, setPayday, setCarryFrom, signOut],
+    [status, error, data, month, today, picks, draftPicks, insert, insertMany, update, remove, setOverride, setContingency, setPayday, setCarryFrom, setStart, signOut],
   );
 
   return <Ctx value={value}>{children}</Ctx>;

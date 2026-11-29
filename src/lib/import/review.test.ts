@@ -17,6 +17,7 @@ const data: BudgetData = {
   savings: [],
   payday: 25,
   carryFrom: null,
+  start: null,
   contingencyMonthly: 0,
 };
 

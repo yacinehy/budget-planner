@@ -28,7 +28,7 @@ export function MoneySplit({ budget }: { budget: MonthBudget }) {
   return (
     <div className="@container">
       <p className="text-sm text-ink-soft">
-        Sur <span className="num text-base font-semibold text-ink">{formatEuros(income)}</span> d&apos;entrées ce mois-ci
+        Sur <span className="num text-base font-semibold text-ink">{formatEuros(income)}</span> {budget.opening !== null ? " de départ" : <> d&apos;entrées ce mois-ci</>}
         {budget.carryIn > 0 && (
           <>
             {" "}

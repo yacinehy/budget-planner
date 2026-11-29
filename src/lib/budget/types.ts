@@ -73,6 +73,14 @@ export interface SavingsBalance {
   amount_cents: Cents;
 }
 
+/** Situation de départ : ce qu'il me restait pour vivre le jour où j'ai commencé, pour mon premier mois. */
+export interface StartingPoint {
+  month: MonthKey;
+  /** Date ISO 'YYYY-MM-DD' de la déclaration : seuls les mouvements à partir de ce jour comptent ensuite. */
+  date: string;
+  amountCents: Cents;
+}
+
 export interface BudgetData {
   items: RecurringItem[];
   overrides: MonthOverride[];
@@ -85,6 +93,7 @@ export interface BudgetData {
   payday: number | null;
   /** Premier mois du report : à partir du suivant, chaque mois reçoit ce qui restait au précédent. Null = pas de report. */
   carryFrom: MonthKey | null;
+  start: StartingPoint | null;
   contingencyMonthly: Cents;
 }
 
@@ -138,6 +147,8 @@ export interface MonthBudget {
   vouchers: Cents;
   /** Ce qui restait à la fin du mois précédent (négatif s'il finissait à découvert). */
   carryIn: Cents;
+  /** Mois de départ : le montant déclaré, qui remplace revenus, charges et épargne de ce mois. Sinon null. */
+  opening: Cents | null;
   remaining: Cents;
   lines: ResolvedLine[];
   wishShares: WishShare[];
