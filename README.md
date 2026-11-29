@@ -54,8 +54,46 @@ npm run lint
 
 Les ports Supabase sont décalés en 5532x parce que le 54321 est déjà pris sur cette machine.
 
-## Passer sur un Supabase hébergé
+## En ligne
+
+- **Site** : https://reste-a-vivre-two.vercel.app (Vercel, projet `reste-a-vivre`).
+- **Base de données et comptes** : Supabase, projet `reste-a-vivre` (région Paris).
+- Les identifiants du site sont ceux de ton compte dans l'appli. Le compte de démo n'existe qu'en local.
+
+### Mettre à jour le site
+
+Un `git push` sur `main` redéploie le site tout seul (le dépôt GitHub est relié à Vercel). À la main :
+
+```bash
+vercel deploy --prod
+```
+
+Le dernier commit doit être signé par `yacinehy` (`git config user.email` → `113189481+yacinehy@users.noreply.github.com`), sinon Vercel refuse le déploiement.
+
+### Changer la base en ligne
+
+Après avoir ajouté une migration dans `supabase/migrations/` :
+
+```bash
+npx supabase db push --remote     # demande le mot de passe de la base (SUPABASE_DB_PASSWORD dans .env.local)
+```
+
+Fais-le **avant** de pousser le code qui en dépend.
+
+### Variables du site
+
+Dans Vercel (Settings → Environment Variables) : `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Ce sont des valeurs publiques par conception ; la sécurité vient de la RLS (chaque ligne n'est lisible que par son propriétaire).
+
+### Sauvegarde
+
+```bash
+npx supabase db dump --remote --data-only -s public -f backups/en-ligne-$(date +%Y%m%d).sql
+```
+
+Le dossier `backups/` n'est jamais commité ni envoyé à Vercel (`.gitignore`, `.vercelignore`). Il contient des données personnelles.
+
+### Repartir de zéro sur un autre Supabase
 
 1. Crée un projet sur supabase.com.
-2. `npx supabase link --project-ref <ref>` puis `npx supabase db push`.
-3. Remplace l'URL et la clé dans `.env.local` (Project Settings → API).
+2. `npx supabase link --project-ref <ref>` puis `npx supabase db push --remote`.
+3. Mets l'URL et la clé publique du projet dans les variables Vercel et dans `.env.production.local`.
