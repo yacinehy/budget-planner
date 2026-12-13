@@ -104,9 +104,17 @@ psql "$SUPABASE_POOLER_URL" -c "\copy public.recurring_items from '/tmp/restaura
 
 Le dossier `backups/` n'est jamais commité ni envoyé à Vercel (`.gitignore`, `.vercelignore`). Il contient des données personnelles.
 
-### Inscriptions
+### Comptes et sécurité
 
-Les inscriptions sont fermées sur la base en ligne : seuls les comptes existants peuvent se connecter, et la page de connexion ne propose plus d'en créer. Pour les rouvrir : `enable_signup` à `true` dans la configuration Auth du projet Supabase, et `NEXT_PUBLIC_ALLOW_SIGNUP=true` dans les variables Vercel.
+Le site est ouvert : chacun peut créer un compte.
+
+- **Mot de passe** : 10 caractères minimum, avec majuscule, minuscule et chiffre (règle appliquée par Supabase et rappelée dans le formulaire, `src/lib/auth/password.ts`).
+- **E-mail confirmé** : un compte ne s'active qu'après le lien reçu par e-mail. Les liens (confirmation, mot de passe oublié) reviennent sur `/auth/callback`, qui n'accepte de rediriger que vers une page du site.
+- **Données privées** : chaque table a la RLS activée ; une ligne n'est lisible et modifiable que par son propriétaire.
+- **Suppression** : « Supprimer mon compte » (pied de page) efface le compte et toutes ses données (`delete_my_account`, cascade).
+- **E-mails** : envoyés par le service intégré de Supabase, limité à quelques e-mails par heure. Au-delà de quelques inscriptions, branche un SMTP (Supabase › Authentication › Emails › SMTP Settings), par exemple Resend.
+
+Les réglages Auth en ligne (inscriptions, règle de mot de passe, adresses de retour) se changent dans le tableau de bord Supabase ou avec `supabase config push --remote`.
 
 ### Sur le téléphone
 

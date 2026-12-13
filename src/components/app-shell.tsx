@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { formatEuros } from "@/lib/budget";
 import { useBudget } from "@/lib/store/budget-store";
 import { useMonthBudget } from "@/lib/store/use-month-budget";
+import { DeleteAccount } from "./delete-account";
 import { BottomTabs, MonthSwitcher, TopTabs } from "./nav";
 import { QuickAdd } from "./quick-add";
 
@@ -64,6 +65,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button type="button" onClick={signOut} className="text-ink-soft hover:text-ink">
               Se déconnecter
             </button>
+            <DeleteAccount />
           </footer>
         )}
       </main>

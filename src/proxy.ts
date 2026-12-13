@@ -27,6 +27,9 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path.startsWith(p));
 
+  // Retour des liens reçus par e-mail : la route crée elle-même la session.
+  if (path.startsWith("/auth/")) return response;
+
   if (!signedIn && !isPublic) {
     return redirectKeepingCookies(request, response, "/connexion");
   }
