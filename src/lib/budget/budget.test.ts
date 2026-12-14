@@ -4,8 +4,8 @@ import {
   budgetMonthOf,
   budgetPeriod,
   allocateVouchers,
-  applySimulation,
   computeMonth,
+  leftToSpend,
   formatEuros,
   lastDay,
   monthDiff,
@@ -235,23 +235,6 @@ describe("reste à vivre", () => {
       "2026-12",
     );
     expect(m.expenses).toBe(70000);
-  });
-});
-
-describe("simulation", () => {
-  it("coche, décoche et étale des envies sans toucher aux achats", () => {
-    const wishes = [
-      wish({ id: "a", price_cents: 1000 }),
-      wish({ id: "b", price_cents: 2000, status: "planned", target_month: "2026-12" }),
-      wish({ id: "c", price_cents: 3000, status: "bought", target_month: "2026-12" }),
-    ];
-    const sim = applySimulation(wishes, new Map([["a", { startMonth: "2026-12", spread: 2 }]]));
-    expect(sim[0]).toMatchObject({ status: "planned", target_month: "2026-12", spread_months: 2 });
-    expect(sim[1].status).toBe("wish");
-    expect(sim[2].status).toBe("bought");
-
-    const m = computeMonth(base({ wishes: sim }), "2026-12");
-    expect(m.wishes).toBe(500 + 3000);
   });
 });
 
@@ -493,5 +476,19 @@ describe("épargne et jour de paie", () => {
     const { points } = projectSavings(data, "2027-01", { horizon: 1 });
     expect(points.find((p) => p.month === "2026-12")?.amount).toBe(300000);
     expect(points.find((p) => p.month === "2027-01")?.amount).toBe(400000);
+  });
+});
+
+describe("ce qu'on peut encore dépenser", () => {
+  it("baisse à chaque dépense, même sous le budget du quotidien", () => {
+    const d = (spent: number) =>
+      base({
+        contingencyMonthly: 10000,
+        items: [item({ id: "salaire", kind: "income", amount_cents: 100000 })],
+        unexpected: spent ? [{ id: "a", spent_on: "2026-03-05", label: "a", amount_cents: spent, category: "autre" }] : [],
+      });
+    expect(leftToSpend(computeMonth(d(0), "2026-03"))).toBe(100000);
+    expect(leftToSpend(computeMonth(d(2500), "2026-03"))).toBe(97500);
+    expect(leftToSpend(computeMonth(d(15000), "2026-03"))).toBe(85000);
   });
 });

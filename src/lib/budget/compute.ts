@@ -262,7 +262,15 @@ function computeOwnMonth(data: BudgetData, month: MonthKey): MonthBudget {
  * seules les dépenses réelles comptent.
  */
 function closingOf(own: MonthBudget): Cents {
-  return own.remaining + own.unexpectedCharged - own.unexpectedSpent;
+  return leftToSpend(own);
+}
+
+/**
+ * Ce qu'on peut encore dépenser ce mois-ci, tel qu'on le montre : le reste à vivre, plus la part du budget
+ * du quotidien (provision) pas encore dépensée. Chaque dépense notée le fait baisser tout de suite.
+ */
+export function leftToSpend(b: MonthBudget): Cents {
+  return b.remaining + b.unexpectedCharged - b.unexpectedSpent;
 }
 
 /** Garde-fou : on ne remonte pas le report au-delà de 10 ans. */
@@ -291,31 +299,6 @@ export function computeMonth(data: BudgetData, month: MonthKey): MonthBudget {
 }
 
 // ───────────────────────── Simulation ─────────────────────────
-
-export interface SimulationPick {
-  /** Mois du premier versement. */
-  startMonth: MonthKey;
-  spread: number;
-}
-
-/**
- * Applique les envies cochées dans la simulation : elles sont traitées comme planifiées
- * à partir du mois choisi. Les envies déjà achetées ne bougent pas.
- */
-export function applySimulation(
-  wishes: WishlistItem[],
-  picks: ReadonlyMap<string, SimulationPick>,
-): WishlistItem[] {
-  return wishes.map((w) => {
-    if (w.status === "bought") return w;
-    const pick = picks.get(w.id);
-    if (pick) {
-      return { ...w, status: "planned", target_month: pick.startMonth, spread_months: pick.spread };
-    }
-    // Une envie planifiée mais décochée sort de la simulation.
-    return w.status === "planned" ? { ...w, status: "wish" } : w;
-  });
-}
 
 /** Reste à vivre sur plusieurs mois consécutifs (pour voir l'effet d'un étalement). */
 export function projectMonths(data: BudgetData, from: MonthKey, count: number): MonthBudget[] {

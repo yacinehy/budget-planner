@@ -19,12 +19,12 @@ export interface Movement {
 
 const KIND_OPTIONS: { value: MovementKind; label: string }[] = [
   { value: "expense", label: "Dépense" },
-  { value: "income", label: "Rentrée" },
+  { value: "income", label: "Argent en plus" },
 ];
 
 const COPY: Record<MovementKind, { placeholder: string; submit: string }> = {
   expense: { placeholder: "Courses, resto, essence…", submit: "Noter la dépense" },
-  income: { placeholder: "Remboursement, vente, cadeau…", submit: "Noter la rentrée" },
+  income: { placeholder: "Remboursement, vente, cadeau…", submit: "Noter cet argent" },
 };
 
 /** Dépenses et rentrées du mois, de la plus récente à la plus ancienne. */
@@ -81,7 +81,7 @@ export function MovementRow({ movement, flash = false, showDate = false }: { mov
         <span className="min-w-0">
           <span className="block truncate font-medium">{movement.label}</span>
           <span className="text-sm text-ink-soft">
-            {movement.kind === "income" ? "Rentrée" : "Dépense"}
+            {movement.kind === "income" ? "Argent en plus" : "Dépense"}
             {showDate && <> · {formatDay(movement.date)}</>}
           </span>
         </span>
@@ -90,7 +90,7 @@ export function MovementRow({ movement, flash = false, showDate = false }: { mov
       {open && (
         <div id={panelId} className="mb-2 flex flex-wrap items-center gap-2 pl-0">
           <ConfirmDelete
-            label={movement.kind === "income" ? "Supprimer la rentrée" : "Supprimer la dépense"}
+            label={movement.kind === "income" ? "Supprimer" : "Supprimer la dépense"}
             onConfirm={() => remove(movement.kind === "income" ? "oneOff" : "unexpected", movement.id)}
           />
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
@@ -153,7 +153,7 @@ export function MovementForm({
 
   return (
     <form ref={formRef} onSubmit={submit} className="@container space-y-4">
-      <Segmented<MovementKind> legend="Type de mouvement" hideLegend value={kind} onChange={setKind} options={KIND_OPTIONS} />
+      <Segmented<MovementKind> legend="Dépense ou argent en plus" hideLegend value={kind} onChange={setKind} options={KIND_OPTIONS} />
       <div className={grid}>
         <div className={full}>
           <TextField label="Quoi ?" value={label} onChange={setLabel} placeholder={COPY[kind].placeholder} autoFocus={autoFocus} />

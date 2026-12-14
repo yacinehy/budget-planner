@@ -8,7 +8,7 @@ import { useBudget } from "@/lib/store/budget-store";
 /** Les cinq écrans de l'appli. Tout le reste est rangé dedans. */
 const TABS = [
   { href: "/", label: "Accueil" },
-  { href: "/mouvements", label: "Mouvements" },
+  { href: "/depenses", label: "Dépenses" },
   { href: "/budget", label: "Budget" },
   { href: "/epargne", label: "Épargne" },
   { href: "/envies", label: "Envies" },
@@ -40,7 +40,7 @@ export function BottomTabs({ className = "" }: { className?: string }) {
   const isCurrent = useCurrent();
   return (
     <nav aria-label="Écrans" className={`fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md ${className}`}>
-      <ul className="mx-auto grid max-w-lg grid-cols-[1fr_1.3fr_1fr_1fr_1fr] gap-1">
+      <ul className="mx-auto grid max-w-lg grid-cols-5 gap-1">
         {TABS.map((t) => (
           <li key={t.href}>
             <Link href={t.href} className="bottom-tab" aria-current={isCurrent(t.href) ? "page" : undefined}>

@@ -21,17 +21,21 @@ Chaque table a un `user_id` (RLS Supabase activée) pour pouvoir ouvrir l'appli 
 - Réglage: `contingency_monthly`, une provision mensuelle pour les dépenses.
 
 ## Écrans
-Cinq onglets, pas plus. Une nouvelle fonction se range dans un onglet existant plutôt que d'en créer un.
-1. **Accueil**: le reste à vivre en grand, les chiffres clés (entrées, sorties, épargne) avec l'évolution depuis le mois dernier, la répartition « Où part ton argent », les 6 prochains mois, les derniers mouvements, les bons à utiliser, les envies du mois.
-2. **Mouvements**: dépenses et rentrées ponctuelles dans une seule liste groupée par jour, ajout rapide (2 champs suffisent), comparaison des dépenses avec la provision.
-3. **Budget**: revenus, charges fixes et pockets du mois sur une page, chaque ligne éditable (valeur par défaut + modification pour un mois précis ou à partir d'un mois).
-4. **Épargne**: relevés de ce que j'ai de côté, virements mensuels, courbe projetée sur 6 mois, 1 an ou 2 ans.
-5. **Envies**: wishlist et simulation au même endroit. Je coche des envies et je vois le reste à vivre en direct, avec un signal clair en cas de dépassement, et je peux les étaler sur plusieurs mois. Les bons d'achat sont sur cette page, déduits automatiquement du prix d'une envie de la même enseigne, avec une alerte avant expiration.
+Cinq onglets, pas plus. Une nouvelle fonction se range dans un onglet existant (ou dans Réglages) plutôt que d'en créer un.
+0. **Installation guidée** (nouveau compte) : une question par écran — quand tombe la paie, ce que je gagne, mes dépenses fixes, où j'en suis aujourd'hui. L'appli calcule le point de départ (compte − dépenses fixes pas encore passées).
+1. **Accueil** : une seule réponse en grand, « Tu peux encore dépenser X € jusqu'au …, soit Y € par jour », avec « Noter une dépense ». Puis les dernières dépenses, « D'où vient ce chiffre » en phrases simples, les prochains mois, et des alertes seulement s'il y en a.
+2. **Dépenses** : ajout rapide (2 champs), liste du mois par jour, argent en plus, budget du quotidien, import depuis la banque (CSV).
+3. **Budget** : ce que je gagne, mes dépenses fixes, mes enveloppes du mois ; chaque ligne éditable (ce mois-ci, à partir de ce mois, tous les mois).
+4. **Épargne** : ce que j'ai de côté, ce que je mets de côté chaque mois, courbe sur 6 mois, 1 an ou 2 ans.
+5. **Envies** : ma liste ; « Prévoir l'achat » (quand, en combien de fois) montre ce qu'il restera avant de valider. Bons d'achat déduits automatiquement, alerte avant expiration.
 
-Le bouton « + Ajouter » (dépense ou rentrée) est accessible depuis tous les écrans. La calculette libre est en pied de page.
+**Réglages** (pied de page) : paie, budget du quotidien, report d'un mois sur l'autre, point de départ, compte (déconnexion, suppression). Le bouton « + Ajouter » est accessible depuis tous les écrans.
+
+**Vocabulaire** : des mots simples, jamais de jargon. Dire « dépenses fixes », « enveloppes », « budget du quotidien », « argent en plus », « ce qu'il te restait », « point de départ » ; pas « charges », « pockets », « provision », « rentrées », « report », « situation de départ ».
 
 ## Calcul
 Reste à vivre = revenus du mois + rentrées ponctuelles − charges du mois − virements d'épargne − pockets − dépenses du mois (ou provision si plus élevée) − envies prévues + bons applicables.
+Ce qu'on affiche (« Tu peux encore dépenser », `leftToSpend`) ajoute la part de la provision pas encore dépensée : chaque dépense notée le fait baisser tout de suite.
 
 ## Design (priorité absolue)
 Direction actuelle (choisie le 29/11/2026, à partir d'une capture d'appli fintech) : claire, aérée, simple à comprendre au premier coup d'œil.

@@ -65,8 +65,7 @@ export function SavingsScreen() {
   return (
     <>
       <ScreenHeader title="Épargne">
-        Note de temps en temps ce que tu as de côté. La courbe le prolonge avec
-        tes virements prévus, pour voir où tu en seras.
+        Ce que tu as de côté, et où tu en seras dans quelques mois.
       </ScreenHeader>
 
       <div className="grid gap-4 lg:grid-cols-12 lg:gap-5">
@@ -78,7 +77,7 @@ export function SavingsScreen() {
             <p className="font-medium opacity-85">
               {latest
                 ? `De côté au ${SHORT_DATE.format(asDate(latest.noted_on))}`
-                : "Pas encore de relevé"}
+                : "Rien de noté pour l'instant"}
             </p>
             <p className="num mt-2 text-5xl font-bold">
               {formatEuros(latest?.amount_cents ?? 0)}
@@ -98,7 +97,7 @@ export function SavingsScreen() {
         </section>
 
         <Card
-          title="Évolution"
+          title="Dans les mois qui viennent"
           className="lg:col-span-8"
           aside={
             <Segmented<Horizon>
@@ -114,19 +113,18 @@ export function SavingsScreen() {
           }
         >
           <Segmented<Adds>
-            legend="Chaque mois, j'ajoute"
+            legend="Chaque mois, je mets de côté"
             value={adds}
             onChange={setAdds}
             options={[
-              { value: "transfers", label: "Mes virements" },
-              { value: "leftover", label: "+ tout mon reste à vivre" },
+              { value: "transfers", label: "Ce que j'ai prévu" },
+              { value: "leftover", label: "+ tout ce qui me reste" },
             ]}
           />
           <div className="mt-6">
             {empty ? (
               <EmptyNote>
-                Rien à tracer pour l&apos;instant. Note ce que tu as de côté, ou
-                ajoute un virement mensuel plus bas : la courbe apparaîtra ici.
+                Note ce que tu as de côté, ou ce que tu veux mettre de côté chaque mois, juste en dessous : la courbe apparaîtra ici.
               </EmptyNote>
             ) : (
               <SavingsChart
@@ -140,10 +138,10 @@ export function SavingsScreen() {
           {!empty && (
             <>
               <p className="mt-3 text-sm text-ink-soft">
-                Trait plein : tes relevés. Pointillés : la suite prévue
+                Les pointillés montrent la suite prévue
                 {adds === "leftover"
-                  ? ", si tout ce qui reste chaque mois part en épargne. Un mois à découvert la fait baisser."
-                  : `, avec ${formatEuros(monthlyTransfers)} de virements en ${formatMonth(month)}.`}
+                  ? ", si tout ce qui te reste chaque mois part de côté."
+                  : `, avec ${formatEuros(monthlyTransfers)} mis de côté en ${formatMonth(month)}.`}
               </p>
               <details className="mt-3 text-sm">
                 <summary className="cursor-pointer font-semibold text-ink-soft">
@@ -163,7 +161,7 @@ export function SavingsScreen() {
                         <td className="py-1.5 capitalize">
                           {formatMonth(p.month)}
                           {p.kind === "actual" && (
-                            <span className="text-ink-soft"> · relevé</span>
+                            <span className="text-ink-soft"> · noté</span>
                           )}
                         </td>
                         <td className="num py-1.5 text-right">
@@ -183,16 +181,16 @@ export function SavingsScreen() {
           )}
         </Card>
 
-        <Card title="Relevés" className="lg:col-span-5">
+        <Card title="Ce que j'ai de côté" className="lg:col-span-5">
           <p className="-mt-2 text-sm text-ink-soft">
-            Le total de tes comptes d&apos;épargne, quand tu le regardes.
+            Le total de ton épargne. Mets-le à jour de temps en temps.
           </p>
           <BalanceForm onAdded={flash} />
           <BalanceList flashId={flashId} />
         </Card>
 
         <Card
-          title="Virements mensuels"
+          title="Chaque mois, je mets de côté"
           aside={
             <span className="num ml-auto text-xl font-bold">
               {formatEuros(monthlyTransfers)}
@@ -201,8 +199,7 @@ export function SavingsScreen() {
           className="lg:col-span-7"
         >
           <p className="-mt-2 mb-4 text-sm text-ink-soft">
-            Ce que tu mets de côté chaque mois. Ils sortent de ton reste à
-            vivre, comme une charge.
+            Cet argent est mis à part tous les mois, comme une dépense fixe.
           </p>
           <LinesSection kind="saving" />
         </Card>
@@ -239,7 +236,7 @@ function BalanceForm({ onAdded }: { onAdded: (id: string) => void }) {
       onSubmit={submit}
       className="mt-4 grid grid-cols-[1fr_auto] items-end gap-x-3 gap-y-3"
     >
-      <MoneyField label="J'ai de côté" value={amount} onChange={setAmount} />
+      <MoneyField label="Aujourd'hui, j'ai" value={amount} onChange={setAmount} />
       <div className="min-w-0">
         <label htmlFor="releve-date" className="label">
           Au
@@ -259,7 +256,7 @@ function BalanceForm({ onAdded }: { onAdded: (id: string) => void }) {
         className="btn col-span-2 justify-self-start"
         disabled={busy || amount === null}
       >
-        Noter le relevé
+        Mettre à jour
       </button>
     </form>
   );
@@ -275,8 +272,7 @@ function BalanceList({ flashId }: { flashId: string | null }) {
     return (
       <div className="mt-6">
         <EmptyNote>
-          Pas encore de relevé : la courbe part de zéro. Note ce que tu as
-          aujourd&apos;hui pour la caler.
+          Rien de noté pour l&apos;instant.
         </EmptyNote>
       </div>
     );

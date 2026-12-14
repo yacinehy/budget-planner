@@ -22,19 +22,19 @@ const COPY: Record<LineKind, { add: string; one: string; placeholder: string; em
     add: "Ajouter un revenu",
     one: "revenu",
     placeholder: "Salaire, CAF, prime d'activité…",
-    empty: "Ajoute ton premier revenu : salaire, CAF, prime d'activité.",
+    empty: "Ajoute ce que tu reçois chaque mois : salaire, CAF, prime d'activité.",
   },
   expense: {
-    add: "Ajouter une charge",
-    one: "charge",
+    add: "Ajouter une dépense fixe",
+    one: "dépense fixe",
     placeholder: "Loyer, électricité, abonnements…",
-    empty: "Ajoute tes charges fixes : loyer, énergie, téléphone, abonnements.",
+    empty: "Ajoute ce que tu paies chaque mois : loyer, électricité, téléphone, abonnements.",
   },
   saving: {
-    add: "Ajouter un virement",
-    one: "virement",
-    placeholder: "Livret A, PEL, épargne voyage…",
-    empty: "Aucun virement prévu. Ajoute ce que tu mets de côté chaque mois : il sort de ton reste à vivre et fait monter la courbe.",
+    add: "Mettre de côté chaque mois",
+    one: "mise de côté",
+    placeholder: "Livret A, épargne voyage…",
+    empty: "Rien de prévu. Ajoute ce que tu veux mettre de côté chaque mois.",
   },
 };
 
@@ -104,7 +104,7 @@ export function LinesSection({ kind }: { kind: LineKind }) {
         <details className="mt-4 text-sm">
           <summary className="cursor-pointer text-ink-soft">
             {inactive.length} {copy.one}
-            {inactive.length > 1 ? "s" : ""} hors période en {formatMonth(month)}
+            {inactive.length > 1 ? "s" : ""} qui ne compte{inactive.length > 1 ? "nt" : ""} pas en {formatMonth(month)}
           </summary>
           <ul className="mt-2 space-y-1 text-ink-soft">
             {inactive.map((i) => (
@@ -189,7 +189,7 @@ function LineRow({
   onToggle: () => void;
 }) {
   const { item, amount, skipped, source } = line;
-  const note = skipped ? "Ignorée ce mois-ci" : source === "month" ? "Modifiée ce mois-ci" : source === "onward" ? "Nouveau montant" : null;
+  const note = skipped ? "Pas ce mois-ci" : source === "month" ? "Changé ce mois-ci" : source === "onward" ? "Nouveau montant" : null;
   const panelId = `edit-${item.id}`;
 
   return (
@@ -257,23 +257,23 @@ function LineEditor({ id, line, month, onDone }: { id: string; line: ResolvedLin
         <div className="grid gap-4 sm:grid-cols-[9rem_1fr] sm:items-end">
           <MoneyField label="Montant" value={amount} onChange={setAmount} autoFocus />
           <Segmented<Scope>
-            legend="S'applique"
+            legend="Pour quels mois ?"
             value={scope}
             onChange={setScope}
             options={[
-              { value: "month", label: `En ${monthName} seulement` },
-              { value: "onward", label: "À partir de ce mois" },
-              { value: "default", label: "Toujours" },
+              { value: "month", label: `Seulement en ${monthName}` },
+              { value: "onward", label: `À partir de ${monthName}` },
+              { value: "default", label: "Tous les mois" },
             ]}
           />
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="submit" className="btn btn-sm min-h-10" disabled={amount === null}>
-            Enregistrer le montant
+            Enregistrer
           </button>
           {line.skipped ? (
             <button type="button" className="btn btn-ghost btn-sm min-h-10" onClick={() => setOverride(item.id, month, "month", null).then(onDone)}>
-              Réactiver ce mois-ci
+              Le compter ce mois-ci
             </button>
           ) : (
             <button
@@ -281,12 +281,12 @@ function LineEditor({ id, line, month, onDone }: { id: string; line: ResolvedLin
               className="btn btn-ghost btn-sm min-h-10"
               onClick={() => setOverride(item.id, month, "month", { amount_cents: null, skipped: true }).then(onDone)}
             >
-              Ignorer en {monthName}
+              Pas en {monthName}
             </button>
           )}
           {monthOverride && !monthOverride.skipped && (
             <button type="button" className="btn btn-ghost btn-sm min-h-10" onClick={() => setOverride(item.id, month, "month", null).then(onDone)}>
-              Revenir au montant habituel
+              Remettre le montant habituel
             </button>
           )}
           {onwardHere && (
@@ -297,17 +297,17 @@ function LineEditor({ id, line, month, onDone }: { id: string; line: ResolvedLin
         </div>
         <p className="text-sm text-ink-soft">
           Montant habituel : <span className="num font-semibold text-ink">{formatEuros(item.amount_cents)}</span>
-          {own.some((o) => o.scope === "onward") && " · un nouveau montant s'applique à partir d'un mois"}
+
         </p>
       </form>
 
       <details className="mt-4 border-t border-line pt-3">
-        <summary className="cursor-pointer text-sm font-semibold text-ink-soft">Renommer, dates, supprimer</summary>
+        <summary className="cursor-pointer text-sm font-semibold text-ink-soft">Renommer ou supprimer</summary>
         <form onSubmit={saveDetails} className="mt-3 space-y-4">
           <div className="grid gap-4 @xl:grid-cols-3">
             <TextField label="Nom" value={label} onChange={setLabel} />
-            <MonthField label="Début" value={start} onChange={setStart} />
-            <MonthField label="Fin (facultatif)" value={end} onChange={setEnd} required={false} min={start} />
+            <MonthField label="À partir de" value={start} onChange={setStart} />
+            <MonthField label="Jusqu'à (facultatif)" value={end} onChange={setEnd} required={false} min={start} />
           </div>
           {end && end < start && <p className="text-sm text-loss">La fin doit être après le début.</p>}
           <div className="flex flex-wrap gap-2">

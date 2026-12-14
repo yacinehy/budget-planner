@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
-import { MovementsScreen } from "@/components/screens/movements-screen";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Mouvements · Reste à vivre" };
-
-// Données chargées dans le navigateur : rien à pré-rendre (voir layout.tsx).
-export const instant = false;
-
+// Ancienne adresse : l'onglet s'appelle maintenant « Dépenses ».
 export default function Page() {
-  return <MovementsScreen />;
+  redirect("/depenses");
 }

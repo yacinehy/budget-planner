@@ -2,23 +2,24 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import {
+  addMonths,
   allocateVouchers,
+  computeMonth,
   daysBetween,
   formatEuros,
   formatMonth,
+  leftToSpend,
   projectMonths,
   scheduledCandidates,
   totalUses,
   voucherState,
-  type MonthBudget,
-  type SimulationPick,
   type Voucher,
   type VoucherState,
   type VoucherUse,
   type WishlistItem,
 } from "@/lib/budget";
 import { useBudget } from "@/lib/store/budget-store";
-import { useMonthBudget, useSimulatedData } from "@/lib/store/use-month-budget";
+import { useMonthBudget } from "@/lib/store/use-month-budget";
 import { GiftCard } from "../gift-card";
 import { ProjectionChart } from "../projection-chart";
 import { Card, ConfirmDelete, EmptyNote, MoneyField, ScreenHeader, TextField, useFlash } from "../ui";
@@ -27,73 +28,39 @@ const SPREADS = [1, 2, 3, 4, 6, 10, 12];
 const HORIZON = 6;
 
 /**
- * Les envies et la simulation au même endroit : cocher une envie la prévoit (à l'essai),
- * le reste à vivre bouge tout de suite, et « Enregistrer » fixe le plan. Les bons d'achat sont déduits tout seuls.
+ * Les envies : on les note, puis on prévoit l'achat d'un geste (quand, en combien de fois),
+ * en voyant avant de valider ce qu'il restera ce mois-là. Les bons d'achat sont déduits tout seuls.
  */
 export function EnviesScreen() {
-  const { data, month, picks, setPicks, picksDirty, resetPicks, update } = useBudget();
-  const simData = useSimulatedData();
-  const { simulated } = useMonthBudget();
-  const [saving, setSaving] = useState(false);
+  const { data, month } = useBudget();
+  const { saved } = useMonthBudget();
   const [flashId, flash] = useFlash();
 
   const open = data.wishes.filter((w) => w.status !== "bought");
   const bought = data.wishes.filter((w) => w.status === "bought");
-  const projection = useMemo(() => projectMonths(simData, month, HORIZON), [simData, month]);
+  const projection = useMemo(() => projectMonths(data, month, HORIZON), [data, month]);
   const discounts = useDiscounts();
-
-  function toggle(w: WishlistItem, on: boolean) {
-    const next = new Map(picks);
-    if (on) next.set(w.id, { startMonth: month, spread: w.spread_months || 1 });
-    else next.delete(w.id);
-    setPicks(next);
-  }
-
-  function change(id: string, patch: Partial<SimulationPick>) {
-    const current = picks.get(id);
-    if (current) setPicks(new Map(picks).set(id, { ...current, ...patch }));
-  }
-
-  async function savePlan() {
-    setSaving(true);
-    for (const w of open) {
-      const pick = picks.get(w.id);
-      if (pick) {
-        if (w.status !== "planned" || w.target_month !== pick.startMonth || w.spread_months !== pick.spread) {
-          await update("wishes", w.id, { status: "planned", target_month: pick.startMonth, spread_months: pick.spread });
-        }
-      } else if (w.status === "planned") {
-        await update("wishes", w.id, { status: "wish", target_month: null, spread_months: 1 });
-      }
-    }
-    resetPicks();
-    setSaving(false);
-  }
+  const left = leftToSpend(saved);
 
   return (
     <>
       <ScreenHeader title="Envies">
-        Coche ce que tu prévois d&apos;acheter : ton reste à vivre se met à jour tout de suite. Les bons d&apos;achat de la même enseigne sont déduits du prix.
+        Note ce qui te fait envie. Quand tu veux te l&apos;offrir, touche « Prévoir l&apos;achat » : tu vois tout de suite ce qu&apos;il te restera.
       </ScreenHeader>
 
       <div className="grid gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
         <div className="grid gap-4 lg:col-span-8 lg:gap-5">
-          <Verdict budget={simulated} projection={projection} dirty={picksDirty} saving={saving} onSave={savePlan} onReset={resetPicks} />
+          <section className="hero-card p-5 sm:p-6" data-over={left < 0} aria-live="polite" aria-label="Ce qu'il te reste">
+            <p className="font-medium opacity-90">Avec tes achats prévus, tu peux encore dépenser en {monthName(month)}</p>
+            <p className="num mt-1 text-4xl font-bold sm:text-5xl">{formatEuros(left)}</p>
+          </section>
 
           <Card title="Ma liste" aside={<span className="text-sm text-ink-soft">{open.length} envie{open.length > 1 ? "s" : ""}</span>}>
             {open.length === 0 && <EmptyNote>Ta liste est vide. Note la prochaine chose qui te fait envie, avec son prix.</EmptyNote>}
             {open.length > 0 && (
               <ul className="divide-y divide-line">
                 {open.map((w) => (
-                  <WishRow
-                    key={w.id}
-                    wish={w}
-                    pick={picks.get(w.id)}
-                    uses={discounts.get(w.id)}
-                    flash={flashId === w.id}
-                    onToggle={(on) => toggle(w, on)}
-                    onChange={(patch) => change(w.id, patch)}
-                  />
+                  <WishRow key={w.id} wish={w} uses={discounts.get(w.id)} flash={flashId === w.id} />
                 ))}
               </ul>
             )}
@@ -112,8 +79,8 @@ export function EnviesScreen() {
         </div>
 
         <div className="grid gap-4 lg:col-span-4 lg:gap-5">
-          <Card title={`Les ${HORIZON} prochains mois`}>
-            <p className="-mt-2 mb-6 text-sm text-ink-soft">Reste à vivre avec les envies cochées.</p>
+          <Card title="Les prochains mois">
+            <p className="-mt-2 mb-6 text-sm text-ink-soft">Ce que tu pourras dépenser, achats prévus compris.</p>
             <ProjectionChart months={projection} height={150} />
           </Card>
           <Vouchers />
@@ -123,152 +90,150 @@ export function EnviesScreen() {
   );
 }
 
+const monthName = (m: string) => formatMonth(m).split(" ")[0];
+
 /** Bons appliqués : d'abord aux envies prévues (dans l'ordre d'achat), puis aux autres envies, au mois affiché. */
 function useDiscounts(): Map<string, VoucherUse[]> {
-  const simData = useSimulatedData();
-  const { month } = useBudget();
+  const { data, month } = useBudget();
   return useMemo(() => {
-    const alloc = allocateVouchers(scheduledCandidates(simData.wishes), simData.vouchers);
+    const alloc = allocateVouchers(scheduledCandidates(data.wishes), data.vouchers);
     const taken = new Set([...alloc.values()].flat().map((u) => u.voucher.id));
-    const loose = simData.wishes.filter((w) => w.status === "wish").map((wish) => ({ wish, purchaseMonth: month }));
-    const rest = allocateVouchers(loose, simData.vouchers.filter((v) => !taken.has(v.id)));
+    const loose = data.wishes.filter((w) => w.status === "wish").map((wish) => ({ wish, purchaseMonth: month }));
+    const rest = allocateVouchers(loose, data.vouchers.filter((v) => !taken.has(v.id)));
     return new Map([...alloc, ...rest]);
-  }, [simData, month]);
+  }, [data, month]);
 }
 
-function Verdict({
-  budget,
-  projection,
-  dirty,
-  saving,
-  onSave,
-  onReset,
-}: {
-  budget: MonthBudget;
-  projection: MonthBudget[];
-  dirty: boolean;
-  saving: boolean;
-  onSave: () => void;
-  onReset: () => void;
-}) {
-  const over = budget.remaining < 0;
-  const firstShort = projection.find((m) => m.remaining < 0);
-  const message = over
-    ? `Il manque ${formatEuros(-budget.remaining)}. Décoche une envie ou étale-la sur plus de mois.`
-    : firstShort
-      ? `Ce mois-ci passe, mais ${formatMonth(firstShort.month)} finit à ${formatEuros(firstShort.remaining)}.`
-      : `Ça passe, et les ${HORIZON - 1} mois suivants restent positifs.`;
-
-  return (
-    <section className="hero-card p-5 sm:p-6 lg:sticky lg:top-24 lg:z-10" data-over={over || Boolean(firstShort)} aria-live="polite" aria-label="Résultat">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-        <div>
-          <p className="text-sm font-medium opacity-85">Avec ces envies, il te reste en {formatMonth(budget.month).split(" ")[0]}</p>
-          <p className="num mt-1 text-4xl font-bold sm:text-5xl">{formatEuros(budget.remaining)}</p>
-          <p className="mt-2 font-medium">{message}</p>
-        </div>
-        {dirty && (
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-sm min-h-10 border-white bg-white text-accent-ink hover:bg-white/90 hover:text-accent-ink" disabled={saving} onClick={onSave}>
-              {saving ? "Enregistrement…" : "Enregistrer ce plan"}
-            </button>
-            <button type="button" className="btn btn-sm min-h-10 border-white/50 bg-transparent text-white hover:border-white hover:bg-white/10" disabled={saving} onClick={onReset}>
-              Annuler
-            </button>
-          </div>
-        )}
-      </div>
-      {dirty && <p className="mt-3 text-sm opacity-85">Tu testes un plan différent. Rien n&apos;est enregistré tant que tu ne valides pas.</p>}
-    </section>
-  );
+function whenText(wish: WishlistItem, net: number): string {
+  if (wish.status !== "planned" || !wish.target_month) return "Pas encore prévue";
+  const when = formatMonth(wish.target_month);
+  return wish.spread_months > 1
+    ? `Prévue dès ${when}, en ${wish.spread_months} fois (${formatEuros(Math.round(net / wish.spread_months))} par mois)`
+    : `Prévue en ${when}`;
 }
 
-function WishRow({
-  wish,
-  pick,
-  uses,
-  flash,
-  onToggle,
-  onChange,
-}: {
-  wish: WishlistItem;
-  pick?: SimulationPick;
-  uses?: VoucherUse[];
-  flash: boolean;
-  onToggle: (on: boolean) => void;
-  onChange: (patch: Partial<SimulationPick>) => void;
-}) {
-  const [editing, setEditing] = useState(false);
+function WishRow({ wish, uses, flash }: { wish: WishlistItem; uses?: VoucherUse[]; flash: boolean }) {
+  const { update } = useBudget();
+  const [panel, setPanel] = useState<"plan" | "edit" | null>(null);
   const discount = totalUses(uses);
   const net = wish.price_cents - discount;
+  const planned = wish.status === "planned";
   const id = `wish-${wish.id}`;
 
   return (
-    <li className={`py-3 ${flash ? "just-added" : ""}`}>
-      <div className="flex items-center gap-3">
-        <input id={id} type="checkbox" className="pick" checked={Boolean(pick)} onChange={(e) => onToggle(e.target.checked)} />
-        <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer">
-          <span className="block truncate font-medium">{wish.name}</span>
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft">
-            {wish.store && <span>{wish.store}</span>}
+    <li className={`py-4 ${flash ? "just-added" : ""}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate font-medium">{wish.name}</p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft">
+            <span className={planned ? "font-medium text-accent-ink" : ""}>{whenText(wish, net)}</span>
+            {wish.store && <span>· {wish.store}</span>}
             {discount > 0 && (
               <span className="chip" data-tone="gain">
                 Bon {uses![0].voucher.store} −{formatEuros(discount)}
               </span>
             )}
-            {!pick && !wish.store && discount === 0 && <span>Pas encore prévue</span>}
-          </span>
-        </label>
-        <span className="text-right">
+          </p>
+        </div>
+        <p className="text-right">
           {discount > 0 && <span className="num block text-sm text-ink-soft line-through">{formatEuros(wish.price_cents)}</span>}
           <span className="num text-lg font-semibold">{formatEuros(net)}</span>
-        </span>
+        </p>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-end gap-3 pl-9">
-        {pick && (
-          <>
-            <div>
-              <label htmlFor={`${id}-start`} className="label">
-                À partir de
-              </label>
-              <input
-                id={`${id}-start`}
-                type="month"
-                className="field py-1.5"
-                value={pick.startMonth}
-                onChange={(e) => e.target.value && onChange({ startMonth: e.target.value })}
-              />
-            </div>
-            <div>
-              <label htmlFor={`${id}-spread`} className="label">
-                Payer
-              </label>
-              <select id={`${id}-spread`} className="field py-1.5" value={pick.spread} onChange={(e) => onChange({ spread: Number(e.target.value) })}>
-                {SPREADS.map((n) => (
-                  <option key={n} value={n}>
-                    {n === 1 ? "en une fois" : `en ${n} mois · ${formatEuros(Math.round(net / n))}/mois`}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </>
-        )}
-        <button type="button" className="link pb-2 text-sm" aria-expanded={editing} aria-controls={`${id}-edit`} onClick={() => setEditing((e) => !e)}>
-          {editing ? "Fermer" : "Modifier"}
-        </button>
-      </div>
-
-      {editing && <WishEditor id={`${id}-edit`} wish={wish} pick={pick} onDone={() => setEditing(false)} />}
+      {panel === null && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button type="button" className="btn btn-sm min-h-10" onClick={() => setPanel("plan")} aria-controls={`${id}-plan`}>
+            {planned ? "Changer la date" : "Prévoir l'achat"}
+          </button>
+          {planned && (
+            <button type="button" className="link text-sm" onClick={() => update("wishes", wish.id, { status: "wish", target_month: null, spread_months: 1 })}>
+              Ne plus prévoir
+            </button>
+          )}
+          <button type="button" className="link text-sm" onClick={() => setPanel("edit")} aria-controls={`${id}-edit`}>
+            Modifier
+          </button>
+        </div>
+      )}
+      {panel === "plan" && <Planner id={`${id}-plan`} wish={wish} net={net} onDone={() => setPanel(null)} />}
+      {panel === "edit" && <WishEditor id={`${id}-edit`} wish={wish} onDone={() => setPanel(null)} />}
     </li>
   );
 }
 
-function WishEditor({ id, wish, pick, onDone }: { id: string; wish: WishlistItem; pick?: SimulationPick; onDone: () => void }) {
+/** Choisir quand acheter et en combien de fois, en voyant ce qu'il restera ce mois-là avant de valider. */
+function Planner({ id, wish, net, onDone }: { id: string; wish: WishlistItem; net: number; onDone: () => void }) {
+  const { data, month, update } = useBudget();
+  const [start, setStart] = useState(wish.target_month ?? month);
+  const [spread, setSpread] = useState(wish.spread_months || 1);
+  const [busy, setBusy] = useState(false);
+
+  const { before, after, short } = useMemo(() => {
+    const withWish = (patch: Partial<WishlistItem>) => ({ ...data, wishes: data.wishes.map((w) => (w.id === wish.id ? { ...w, ...patch } : w)) });
+    const trial = withWish({ status: "planned", target_month: start, spread_months: spread });
+    const without = withWish({ status: "wish", target_month: null, spread_months: 1 });
+    // Un étalement pèse sur plusieurs mois : on signale le premier qui passerait sous zéro.
+    const months = Array.from({ length: spread }, (_, i) => computeMonth(trial, addMonths(start, i)));
+    return {
+      before: leftToSpend(computeMonth(without, start)),
+      after: leftToSpend(months[0]),
+      short: months.find((m) => leftToSpend(m) < 0),
+    };
+  }, [data, wish.id, start, spread]);
+
+  async function save() {
+    setBusy(true);
+    await update("wishes", wish.id, { status: "planned", target_month: start, spread_months: spread });
+    setBusy(false);
+    onDone();
+  }
+
+  return (
+    <div id={id} className="editor mt-3 space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor={`${id}-start`} className="label">
+            Quand ?
+          </label>
+          <input id={`${id}-start`} type="month" className="field" value={start} min={month} onChange={(e) => e.target.value && setStart(e.target.value)} />
+        </div>
+        <div>
+          <label htmlFor={`${id}-spread`} className="label">
+            Payer
+          </label>
+          <select id={`${id}-spread`} className="field" value={spread} onChange={(e) => setSpread(Number(e.target.value))}>
+            {SPREADS.map((n) => (
+              <option key={n} value={n}>
+                {n === 1 ? "en une fois" : `en ${n} fois · ${formatEuros(Math.round(net / n))} par mois`}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <p role="status" className={`rounded-xl px-4 py-3 text-sm font-medium ${short ? "bg-loss-soft text-loss" : "bg-card"}`}>
+        {short
+          ? `Ça ne passe pas : en ${monthName(short.month)}, il te manquerait ${formatEuros(-leftToSpend(short))}. Essaie plus tard ou en plus de fois.`
+          : `En ${monthName(start)}, il te resterait ${formatEuros(after)} au lieu de ${formatEuros(before)}.`}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-sm min-h-10" onClick={save} disabled={busy}>
+          {wish.status === "planned" ? "Valider" : "Prévoir cet achat"}
+        </button>
+        <button type="button" className="btn btn-ghost btn-sm min-h-10" onClick={onDone} disabled={busy}>
+          Annuler
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function WishEditor({ id, wish, onDone }: { id: string; wish: WishlistItem; onDone: () => void }) {
   const { update, remove, month } = useBudget();
   const [name, setName] = useState(wish.name);
   const [price, setPrice] = useState<number | null>(wish.price_cents);
   const [store, setStore] = useState(wish.store ?? "");
+  const boughtIn = wish.target_month ?? month;
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -278,7 +243,7 @@ function WishEditor({ id, wish, pick, onDone }: { id: string; wish: WishlistItem
   }
 
   async function markBought() {
-    await update("wishes", wish.id, { status: "bought", target_month: pick?.startMonth ?? month, spread_months: 1 });
+    await update("wishes", wish.id, { status: "bought", target_month: boughtIn, spread_months: 1 });
     onDone();
   }
 
@@ -287,18 +252,20 @@ function WishEditor({ id, wish, pick, onDone }: { id: string; wish: WishlistItem
       <div className="grid gap-4 @xl:grid-cols-[1fr_8rem_10rem]">
         <TextField label="Envie" value={name} onChange={setName} />
         <MoneyField label="Prix" value={price} onChange={setPrice} />
-        <TextField label="Enseigne" value={store} onChange={setStore} required={false} maxLength={60} placeholder="facultatif" />
+        <TextField label="Magasin" value={store} onChange={setStore} required={false} maxLength={60} placeholder="facultatif" />
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="submit" className="btn btn-sm min-h-10" disabled={!name.trim() || price === null}>
           Enregistrer
         </button>
         <button type="button" className="btn btn-ghost btn-sm min-h-10" onClick={markBought}>
-          Je l&apos;ai achetée
+          Je l&apos;ai achetée en {monthName(boughtIn)}
+        </button>
+        <button type="button" className="btn btn-ghost btn-sm min-h-10" onClick={onDone}>
+          Annuler
         </button>
         <ConfirmDelete label="Supprimer" onConfirm={() => remove("wishes", wish.id)} />
       </div>
-      <p className="text-sm text-ink-soft">« Je l&apos;ai achetée » la compte en {formatMonth(pick?.startMonth ?? month)} et la range dans tes achats.</p>
     </form>
   );
 }
@@ -360,7 +327,7 @@ function AddWish({ onAdded }: { onAdded: (id: string) => void }) {
     <form onSubmit={submit} className="editor mt-4 grid gap-4 @xl:grid-cols-[1fr_8rem_10rem]">
       <TextField label="Envie" value={name} onChange={setName} placeholder="Casque, veste, week-end…" autoFocus />
       <MoneyField label="Prix" value={price} onChange={setPrice} />
-      <TextField label="Enseigne" value={store} onChange={setStore} placeholder="facultatif" required={false} maxLength={60} />
+      <TextField label="Magasin" value={store} onChange={setStore} placeholder="facultatif" required={false} maxLength={60} />
       <div className="flex gap-2 @xl:col-span-3">
         <button type="submit" className="btn btn-sm min-h-10" disabled={!name.trim() || price === null}>
           Ajouter

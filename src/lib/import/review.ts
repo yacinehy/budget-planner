@@ -41,7 +41,7 @@ export function reviewStatement(rows: StatementRow[], data: BudgetData, month: M
       return l.amount === row.cents || (name.length >= 3 && label.includes(name));
     });
     if (recurring) {
-      const what = recurring.item.kind === "income" ? "ton revenu" : recurring.item.kind === "saving" ? "ton virement" : "ta charge";
+      const what = recurring.item.kind === "income" ? "ton revenu" : recurring.item.kind === "saving" ? "ce que tu mets de côté" : "ta dépense fixe";
       return { row, selected: false, reason: `Ressemble à ${what} « ${recurring.item.label} », déjà dans ton budget` };
     }
     return { row, selected: true, reason: null };

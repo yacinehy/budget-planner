@@ -20,7 +20,6 @@ import {
   type OverrideScope,
   type RecurringItem,
   type SavingsBalance,
-  type SimulationPick,
   type StartingPoint,
   type UnexpectedExpense,
   type Voucher,
@@ -78,12 +77,6 @@ interface BudgetStore {
   today: string;
   /** Mois de budget en cours aujourd'hui (le mois suivant dès le jour de paie). */
   thisMonth: MonthKey;
-  /** Envies cochées dans la simulation (le plan enregistré tant qu'on n'a rien touché). */
-  picks: Map<string, SimulationPick>;
-  /** Vrai si la simulation s'écarte du plan enregistré. */
-  picksDirty: boolean;
-  setPicks: (p: Map<string, SimulationPick>) => void;
-  resetPicks: () => void;
   dismissError: () => void;
   insert: <K extends ListKey>(key: K, row: Omit<Row<K>, "id">) => Promise<Row<K> | null>;
   /** Ajoute plusieurs lignes d'un coup ; renvoie le nombre ajouté (0 en cas d'échec). */
@@ -111,15 +104,6 @@ export function useBudget(): BudgetStore {
   const ctx = useContext(Ctx);
   if (!ctx) throw new Error("useBudget doit être utilisé dans <BudgetProvider>");
   return ctx;
-}
-
-/** Envies planifiées → sélection initiale de la simulation. */
-export function picksFromPlan(wishes: WishlistItem[]): Map<string, SimulationPick> {
-  return new Map(
-    wishes
-      .filter((w) => w.status === "planned" && w.target_month)
-      .map((w) => [w.id, { startMonth: w.target_month!, spread: w.spread_months }]),
-  );
 }
 
 async function loadAll(): Promise<BudgetData> {
@@ -162,9 +146,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   // Mois et date du jour sont lus dans le navigateur, jamais au pré-rendu (sinon ils resteraient figés).
   const [month, setMonth] = useState<MonthKey>("");
   const [today, setToday] = useState("");
-  const [draftPicks, setDraftPicks] = useState<Map<string, SimulationPick> | null>(null);
-  const planPicks = useMemo(() => picksFromPlan(data.wishes), [data.wishes]);
-  const picks = draftPicks ?? planPicks;
 
   useEffect(() => {
     let alive = true;
@@ -357,10 +338,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       setMonth,
       today,
       thisMonth: today ? budgetMonthOf(today, data.payday) : month,
-      picks,
-      picksDirty: draftPicks !== null,
-      setPicks: setDraftPicks,
-      resetPicks: () => setDraftPicks(null),
       dismissError: () => setError(null),
       insert,
       insertMany,
@@ -373,7 +350,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       setStart,
       signOut,
     }),
-    [status, error, data, month, today, picks, draftPicks, insert, insertMany, update, remove, setOverride, setContingency, setPayday, setCarryFrom, setStart, signOut],
+    [status, error, data, month, today, insert, insertMany, update, remove, setOverride, setContingency, setPayday, setCarryFrom, setStart, signOut],
   );
 
   return <Ctx value={value}>{children}</Ctx>;

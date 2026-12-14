@@ -173,13 +173,13 @@ export function SavingsChart({
           <p className={`num text-xl font-bold ${current.amount < 0 ? "text-loss" : ""}`}>{formatEuros(current.amount)}</p>
           <p className="text-ink-soft">
             {current.kind === "actual"
-              ? "Relevé noté"
+              ? "Montant noté"
               : `Prévu, ${current.added >= 0 ? "+" : "−"}${formatEuros(Math.abs(current.added))} ce mois-ci`}
           </p>
         </div>
       )}
       <p className="sr-only" aria-live="polite">
-        {current ? `${formatMonth(current.month)} : ${formatEuros(current.amount)}, ${current.kind === "actual" ? "relevé" : "prévu"}` : ""}
+        {current ? `${formatMonth(current.month)} : ${formatEuros(current.amount)}, ${current.kind === "actual" ? "noté" : "prévu"}` : ""}
       </p>
     </div>
   );

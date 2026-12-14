@@ -78,12 +78,12 @@ export function StatementImport() {
       <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-5">
         {picker}
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => input.current?.click()}>
-          Importer un relevé CSV
+          Importer depuis ma banque
         </button>
         <p className="text-sm text-ink-soft">
           {state.step === "done"
             ? `${state.added} ligne${state.added > 1 ? "s" : ""} ajoutée${state.added > 1 ? "s" : ""} à ${monthName}.`
-            : "Exporte tes opérations depuis ta banque (Revolut : Relevé › Excel/CSV) et ajoute-les d'un coup."}
+            : "Ajoute d'un coup les opérations exportées de ta banque (fichier CSV)."}
         </p>
         {error && (
           <p role="alert" className="w-full rounded-xl bg-loss-soft px-4 py-3 text-sm font-semibold text-loss">
@@ -145,7 +145,7 @@ export function StatementImport() {
         </button>
         {selected.length > 0 && (
           <p className="text-sm text-ink-soft">
-            −{formatEuros(out)} de dépenses{inc > 0 && `, +${formatEuros(inc)} de rentrées`}
+            −{formatEuros(out)} de dépenses{inc > 0 && `, +${formatEuros(inc)} d'argent en plus`}
           </p>
         )}
       </div>
