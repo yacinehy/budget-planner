@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "seed:demo": "node --env-file=.env.local scripts/seed-demo.mjs",
+    "screenshots": "node --env-file=.env.local scripts/capture-screenshots.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -28,5 +30,6 @@
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^4.1.12"
-  }
+  },
+  "description": "Planificateur de budget mensuel : ce qu'il te reste à dépenser, simplement."
 }

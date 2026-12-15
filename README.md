@@ -1,127 +1,152 @@
-# Reste à vivre
+<div align="center">
 
-Planificateur de budget mensuel : ce qu'il me reste à vivre ce mois-ci, après revenus, charges, dépenses, épargne et envies.
-Voir `CLAUDE.md` pour le cahier des charges.
+# Reste à vivre.
 
-## Les écrans
+**Combien puis-je encore dépenser ?**<br>
+Un planificateur de budget mensuel qui répond à cette seule question, sans te demander de tout noter.
 
-- **Accueil** : le reste à vivre, les chiffres clés, où part l'argent, les 6 prochains mois, les derniers mouvements.
-- **Mouvements** : dépenses et rentrées ponctuelles, comparées à la provision du mois.
-- **Budget** : revenus, charges fixes, pockets du mois et jour de paie.
-- **Épargne** : relevés, virements mensuels et courbe projetée.
-- **Envies** : wishlist, simulation en direct et bons d'achat.
+[![CI](https://github.com/yacinehy/budget-planner/actions/workflows/ci.yml/badge.svg)](https://github.com/yacinehy/budget-planner/actions/workflows/ci.yml)
+![Next.js](https://img.shields.io/badge/Next.js-16-000?logo=nextdotjs)
+![React](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)
+![Tailwind](https://img.shields.io/badge/Tailwind-4-38bdf8?logo=tailwindcss&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20RLS-3ecf8e?logo=supabase&logoColor=white)
+![Vercel](https://img.shields.io/badge/d%C3%A9ploy%C3%A9%20sur-Vercel-000?logo=vercel)
 
-Le bouton « + Ajouter » note une dépense ou une rentrée depuis n'importe quel écran. La calculette libre (`/calculette`) est en pied de page.
+**[Essayer l'appli →](https://reste-a-vivre-two.vercel.app)** &nbsp;·&nbsp; [Fonctionnalités](#fonctionnalités) &nbsp;·&nbsp; [Sous le capot](#sous-le-capot) &nbsp;·&nbsp; [Lancer en local](#lancer-en-local)
 
-Avec un jour de paie réglé (par exemple le 25), le mois de budget va du 25 au 24 : la paie de fin novembre et ce qui suit comptent pour décembre.
+<br>
+
+<img src="docs/screenshots/accueil.png" alt="Accueil : « Tu peux encore dépenser 507,25 € jusqu'au 24 décembre, soit 50,72 € par jour »" width="900">
+
+</div>
+
+> **In English** — *Reste à vivre* ("what's left to live on") is a personal-budget web app built with Next.js 16, React 19, TypeScript, Tailwind 4 and Supabase (Postgres, Auth, row-level security), deployed on Vercel. Its home screen answers a single question — *how much can I still spend until my next payday?* — and it stays useful even if you don't log every expense: just tell it what you have left and it plans the following months from there. The UI is in French; try it with a free account at the link above.
+
+## L'idée
+
+La plupart des applications de budget demandent de noter chaque café, et on abandonne au bout de deux semaines. Ici, l'accueil répond à **une seule question** — *combien je peux encore dépenser jusqu'à ma prochaine paie ?* — et tout le reste est là pour que ce chiffre soit juste, **même si tu ne notes pas tout** : tu peux à tout moment dire « il me reste 420 € » et l'appli repart de là, en prévoyant les mois suivants.
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/installation-2-aujourdhui.png" alt="Installation guidée, dernière étape"><br><sub><b>Une installation guidée</b>, une question par écran : l'appli calcule elle-même ton point de départ.</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/envies-prevoir.png" alt="Prévoir l'achat d'une envie"><br><sub><b>Prévoir un achat</b> : on voit ce qu'il restera avant de valider. Les bons d'achat sont déduits tout seuls.</sub></td>
+  </tr>
+</table>
+
+## Fonctionnalités
+
+**Au quotidien**
+- **Une réponse claire** : « Tu peux encore dépenser X € jusqu'au 24 décembre, soit Y € par jour », qui baisse à chaque dépense notée.
+- **Noter en deux champs**, depuis n'importe quel écran (« + Ajouter »), dépenses comme argent reçu en plus.
+- **Mettre à jour son montant** sans tout noter : on dit combien il reste, ou on part de son solde bancaire moins ce qui n'est pas encore parti.
+- **Importer un relevé bancaire** (CSV : Revolut, banques françaises) : aperçu, doublons et dépenses fixes déjà prévues décochés, ajout groupé.
+
+**Pour voir plus loin**
+- **Budget** : revenus et dépenses fixes avec une valeur par défaut, modifiable *pour un mois* ou *à partir d'un mois*. Enveloppes d'un mois (un week-end, des cadeaux).
+- **Mois de paie** : avec une paie le 25, le mois va d'une paie à l'autre.
+- **Épargne** : ce qu'on a de côté, ce qu'on met de côté chaque mois, et une courbe projetée sur 6 mois, 1 an ou 2 ans.
+- **Envies et bons d'achat** : on prévoit un achat (quand, en combien de fois) avec son effet sur le mois ; les bons de la même enseigne sont déduits du prix, avec une alerte avant expiration.
+- **Calculette libre**, hors budget.
+
+**Comptes**
+- Inscription ouverte avec **mot de passe solide** et **confirmation par e-mail**, mot de passe oublié, **suppression du compte** et de toutes ses données.
+- Installable sur téléphone (**PWA**) : icône et ouverture en plein écran.
+
+<table>
+  <tr>
+    <td width="33%" align="center"><img src="docs/screenshots/mobile-accueil.png" alt="Accueil sur téléphone"></td>
+    <td width="33%" align="center"><img src="docs/screenshots/mobile-montant.png" alt="Mettre à jour son montant, sur téléphone"></td>
+    <td width="34%" align="center"><img src="docs/screenshots/installation-1-paie.png" alt="Première question de l'installation guidée"></td>
+  </tr>
+  <tr>
+    <td colspan="3" align="center"><sub>Pensé mobile d'abord : barre d'onglets en bas, fenêtres qui montent du bas de l'écran.</sub></td>
+  </tr>
+</table>
+
+<details>
+<summary><b>Voir les autres écrans</b></summary>
+<br>
+
+| Dépenses | Budget |
+| --- | --- |
+| <img src="docs/screenshots/depenses.png" alt="Dépenses"> | <img src="docs/screenshots/budget.png" alt="Budget"> |
+
+| Épargne | Envies |
+| --- | --- |
+| <img src="docs/screenshots/epargne.png" alt="Épargne"> | <img src="docs/screenshots/envies.png" alt="Envies"> |
+
+</details>
+
+## Sous le capot
+
+| | |
+| --- | --- |
+| **Front** | Next.js 16 (App Router, Turbopack), React 19, TypeScript strict, Tailwind CSS 4 |
+| **Back** | Supabase : Postgres, Auth, **row-level security** sur chaque table |
+| **Tests** | Vitest sur le calcul, l'import de relevés et les règles d'authentification |
+| **Déploiement** | Vercel (déploiement à chaque `push`), CI GitHub Actions |
+
+Quelques choix dont je suis content :
+
+- **Le calcul est un module pur** (`src/lib/budget`), sans React ni DOM : montants en **centimes entiers**, aucune dépendance, couvert par les tests. L'écran n'affiche que ce qu'il renvoie. → [détail du calcul](docs/ARCHITECTURE.md#le-calcul-srclibbudget)
+- **La base ne fait confiance à personne** : le navigateur parle à Supabase avec la clé publique, et c'est la RLS de Postgres qui garantit que chacun ne voit que ses lignes. La suppression d'un compte efface tout en cascade.
+- **Un import CSV écrit à la main**, sans bibliothèque : séparateur deviné, décimales françaises ou anglaises, Windows-1252, colonnes débit/crédit, frais, opérations annulées, détection des doublons.
+- **Écritures optimistes** : l'écran bouge tout de suite et revient en arrière si la base refuse.
+- **Sécurité des comptes** : règle de mot de passe appliquée côté serveur *et* annoncée dans le formulaire, route de retour des e-mails qui ne redirige que vers une page du site.
+- **Accessibilité** : focus visibles, `<dialog>` natif, `aria-live` sur les montants, `prefers-reduced-motion`, graphiques lisibles sans la couleur.
+- **Des captures d'écran reproductibles** : `npm run screenshots` pilote Chrome en headless (sans dépendance) pour régénérer toutes les images de ce README.
+
+→ [Architecture complète](docs/ARCHITECTURE.md) · [Déploiement et exploitation](docs/DEPLOIEMENT.md)
 
 ## Lancer en local
 
-Prérequis : Node 20+, Docker Desktop démarré.
+Prérequis : Node 20+ et Docker Desktop démarré.
 
 ```bash
+git clone https://github.com/yacinehy/budget-planner.git && cd budget-planner
 npm install
-npx supabase start          # base Postgres + auth en local (ports 5532x)
-npm run dev                 # http://localhost:3000
+npx supabase start            # Postgres + Auth en local
+cp .env.example .env.local    # colle l'URL et la clé affichées par `npx supabase status`
+npm run dev                   # http://localhost:3000
+npm run seed:demo             # (facultatif) un compte de démo rempli : demo@budget.test
 ```
 
-`.env.local` contient l'URL et la clé publique du Supabase local (`npx supabase status` les réaffiche).
-
-Compte de démo prérempli (identifiants dans `scripts/seed-demo.mjs`) :
-
 ```bash
-node --env-file=.env.local scripts/seed-demo.mjs
-```
-
-Le script remet le compte de démo à zéro à chaque lancement.
-
-## Vérifier
-
-```bash
-npm test            # module de calcul (src/lib/budget)
-npm run typecheck
+npm test             # tests
 npm run lint
+npm run typecheck
+npm run build
 ```
 
-## Organisation
+## Structure
 
-- `supabase/migrations/` : schéma, contraintes et RLS (chaque table a un `user_id`).
-- `src/lib/budget/` : calcul pur et testé (surcharges, étalement, bons, pockets, épargne, jour de paie, reste à vivre).
-- `src/lib/store/` : chargement des données et mises à jour optimistes côté navigateur.
-- `src/components/screens/` : un fichier par écran ; `src/components/` : les briques partagées.
-- `src/app/globals.css` : les couleurs, polices et composants de base du design.
-- `src/proxy.ts` : rafraîchit la session et protège les pages.
-
-Les ports Supabase sont décalés en 5532x parce que le 54321 est déjà pris sur cette machine.
-
-## En ligne
-
-- **Site** : https://reste-a-vivre-two.vercel.app (Vercel, projet `reste-a-vivre`).
-- **Base de données et comptes** : Supabase, projet `reste-a-vivre` (région Paris).
-- Les identifiants du site sont ceux de ton compte dans l'appli. Le compte de démo n'existe qu'en local.
-
-### Mettre à jour le site
-
-Un `git push` sur `main` redéploie le site tout seul (le dépôt GitHub est relié à Vercel). À la main :
-
-```bash
-vercel deploy --prod
+```
+src/
+  app/                 routes Next.js (écrans, /auth/callback, manifeste PWA, icônes)
+  components/          briques partagées ; screens/ = un fichier par écran
+  lib/
+    budget/            ← le calcul pur et testé
+    import/            lecture et tri des relevés bancaires
+    auth/              règles de mot de passe, redirections sûres
+    store/             chargement des données, écritures optimistes
+supabase/migrations/   schéma, RLS, fonctions
+scripts/               données de démo, captures d'écran, sauvegarde
+docs/                  architecture, déploiement, captures
 ```
 
-Le dernier commit doit être signé par `yacinehy` (`git config user.email` → `113189481+yacinehy@users.noreply.github.com`), sinon Vercel refuse le déploiement.
+`CLAUDE.md` décrit le cahier des charges et les règles de design qui ont guidé le projet, construit avec l'aide de [Claude Code](https://claude.com/claude-code).
 
-### Changer la base en ligne
+## Pistes
 
-Après avoir ajouté une migration dans `supabase/migrations/` :
+- Mentions légales et politique de confidentialité, export de ses données.
+- Envoi d'e-mails par un SMTP dédié (le service intégré de Supabase est limité).
+- Catégories de dépenses et graphique par catégorie.
+- Connexion bancaire automatique (open banking) à la place de l'import CSV.
+- Mode sombre.
 
-```bash
-npx supabase db push --remote     # demande le mot de passe de la base (SUPABASE_DB_PASSWORD dans .env.local)
-```
+---
 
-Fais-le **avant** de pousser le code qui en dépend.
-
-### Variables du site
-
-Dans Vercel (Settings → Environment Variables) : `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Ce sont des valeurs publiques par conception ; la sécurité vient de la RLS (chaque ligne n'est lisible que par son propriétaire).
-
-### Sauvegarde
-
-Chaque soir à 21 h, le Mac sauvegarde la base en ligne dans `backups/en-ligne/AAAA-MM-JJ.tar.gz` (une archive de CSV par table, comptes compris ; les 30 dernières sont gardées). Si le Mac dort à 21 h, la sauvegarde part au réveil. Journal : `backups/en-ligne/backup.log`.
-
-```bash
-./scripts/backup-prod.sh                                         # sauvegarde à la main
-launchctl print gui/$(id -u)/com.reste-a-vivre.backup | grep state  # tâche programmée
-```
-
-La tâche est décrite dans `~/Library/LaunchAgents/com.reste-a-vivre.backup.plist`. Le script lit `SUPABASE_DB_PASSWORD` et `SUPABASE_POOLER_URL` dans `.env.local`.
-
-Restaurer une table depuis une archive (exemple) :
-
-```bash
-tar -xzf backups/en-ligne/2026-11-29.tar.gz -C /tmp/restauration
-psql "$SUPABASE_POOLER_URL" -c "\copy public.recurring_items from '/tmp/restauration/public.recurring_items.csv' with csv header"
-```
-
-Le dossier `backups/` n'est jamais commité ni envoyé à Vercel (`.gitignore`, `.vercelignore`). Il contient des données personnelles.
-
-### Comptes et sécurité
-
-Le site est ouvert : chacun peut créer un compte.
-
-- **Mot de passe** : 10 caractères minimum, avec majuscule, minuscule et chiffre (règle appliquée par Supabase et rappelée dans le formulaire, `src/lib/auth/password.ts`).
-- **E-mail confirmé** : un compte ne s'active qu'après le lien reçu par e-mail. Les liens (confirmation, mot de passe oublié) reviennent sur `/auth/callback`, qui n'accepte de rediriger que vers une page du site.
-- **Données privées** : chaque table a la RLS activée ; une ligne n'est lisible et modifiable que par son propriétaire.
-- **Suppression** : « Supprimer mon compte » (pied de page) efface le compte et toutes ses données (`delete_my_account`, cascade).
-- **E-mails** : envoyés par le service intégré de Supabase, limité à quelques e-mails par heure. Au-delà de quelques inscriptions, branche un SMTP (Supabase › Authentication › Emails › SMTP Settings), par exemple Resend.
-
-Les réglages Auth en ligne (inscriptions, règle de mot de passe, adresses de retour) se changent dans le tableau de bord Supabase ou avec `supabase config push --remote`.
-
-### Sur le téléphone
-
-Ouvre le site dans Safari, puis Partager › Sur l'écran d'accueil : il s'ouvre ensuite en plein écran, avec son icône.
-
-### Repartir de zéro sur un autre Supabase
-
-1. Crée un projet sur supabase.com.
-2. `npx supabase link --project-ref <ref>` puis `npx supabase db push --remote`.
-3. Mets l'URL et la clé publique du projet dans les variables Vercel et dans `.env.production.local`.
+<div align="center">
+<sub>Fait par <a href="https://github.com/yacinehy">@yacinehy</a></sub>
+</div>
