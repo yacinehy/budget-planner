@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { budgetPeriod, formatEuros, formatMonth, type Cents } from "@/lib/budget";
 import { useBudget } from "@/lib/store/budget-store";
+import { useRecalibrate } from "../app-shell";
 import { Gauge } from "../gauge";
 import { StatementImport } from "../statement-import";
 import { formatDay, MovementForm, MovementRow, useMovements, type Movement, type MovementKind } from "../spend";
@@ -19,6 +20,7 @@ export function ExpensesScreen() {
   const isStart = data.start?.month === month;
   const [filter, setFilter] = useState<Filter>("all");
   const [flashId, flash] = useFlash();
+  const openRecalibrate = useRecalibrate();
   const monthName = formatMonth(month).split(" ")[0];
   const from = formatDay(isStart ? data.start!.date : period.start).toLowerCase();
   const to = formatDay(period.end).toLowerCase();
@@ -37,6 +39,12 @@ export function ExpensesScreen() {
         <Card title="Noter une dépense" className="lg:col-span-8">
           <MovementForm onAdded={(id) => flash(id)} />
           <StatementImport />
+          <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-5">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={openRecalibrate}>
+              Mettre à jour mon montant
+            </button>
+            <p className="text-sm text-ink-soft">Pas envie de tout noter ? Dis juste combien il te reste.</p>
+          </div>
         </Card>
 
         <div className="grid content-start gap-4 sm:grid-cols-2 lg:col-span-4 lg:grid-cols-1 lg:gap-5">

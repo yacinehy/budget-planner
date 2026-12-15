@@ -93,7 +93,7 @@ interface BudgetStore {
   setPayday: (day: number | null) => Promise<void>;
   /** Active le report à partir de `month` (ce mois ne reçoit rien, les suivants oui), ou le coupe avec null. */
   setCarryFrom: (month: MonthKey | null) => Promise<void>;
-  /** Déclare la situation de départ (le report démarre alors de ce mois) et affiche ce mois. */
+  /** Enregistre le point de départ ou un recalage (le premier active le report d'un mois sur l'autre) et affiche ce mois. */
   setStart: (start: StartingPoint) => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -288,8 +288,10 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
 
   const setStart = useCallback<BudgetStore["setStart"]>(
     async (start) => {
+      // Le premier point de départ active le report d'un mois sur l'autre ; un recalage ensuite n'y touche pas.
+      const carryFrom = data.start === null ? start.month : data.carryFrom;
       await optimistic(
-        (d) => ({ ...d, start, carryFrom: start.month }),
+        (d) => ({ ...d, start, carryFrom }),
         async () => {
           const { data: auth } = await getSupabase().auth.getUser();
           return getSupabase().from("user_settings").upsert({
@@ -297,14 +299,14 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
             start_month: start.month,
             start_date: start.date,
             start_amount_cents: start.amountCents,
-            carry_from: start.month,
+            carry_from: carryFrom,
             updated_at: new Date().toISOString(),
           });
         },
       );
       setMonth(start.month);
     },
-    [optimistic],
+    [optimistic, data.start, data.carryFrom],
   );
 
   const setPayday = useCallback<BudgetStore["setPayday"]>(

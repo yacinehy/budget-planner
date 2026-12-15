@@ -23,13 +23,15 @@ Chaque table a un `user_id` (RLS Supabase activée) pour pouvoir ouvrir l'appli 
 ## Écrans
 Cinq onglets, pas plus. Une nouvelle fonction se range dans un onglet existant (ou dans Réglages) plutôt que d'en créer un.
 0. **Installation guidée** (nouveau compte) : une question par écran — quand tombe la paie, ce que je gagne, mes dépenses fixes, où j'en suis aujourd'hui. L'appli calcule le point de départ (compte − dépenses fixes pas encore passées).
-1. **Accueil** : une seule réponse en grand, « Tu peux encore dépenser X € jusqu'au …, soit Y € par jour », avec « Noter une dépense ». Puis les dernières dépenses, « D'où vient ce chiffre » en phrases simples, les prochains mois, et des alertes seulement s'il y en a.
+1. **Accueil** : une seule réponse en grand, « Tu peux encore dépenser X € jusqu'au …, soit Y € par jour », avec « Noter une dépense » et le lien « Ce n'est pas le bon montant ? Mets-le à jour ». Puis les dernières dépenses, « D'où vient ce chiffre » en phrases simples, les prochains mois, et des alertes seulement s'il y en a.
 2. **Dépenses** : ajout rapide (2 champs), liste du mois par jour, argent en plus, budget du quotidien, import depuis la banque (CSV).
 3. **Budget** : ce que je gagne, mes dépenses fixes, mes enveloppes du mois ; chaque ligne éditable (ce mois-ci, à partir de ce mois, tous les mois).
 4. **Épargne** : ce que j'ai de côté, ce que je mets de côté chaque mois, courbe sur 6 mois, 1 an ou 2 ans.
 5. **Envies** : ma liste ; « Prévoir l'achat » (quand, en combien de fois) montre ce qu'il restera avant de valider. Bons d'achat déduits automatiquement, alerte avant expiration.
 
-**Réglages** (pied de page) : paie, budget du quotidien, report d'un mois sur l'autre, point de départ, compte (déconnexion, suppression). Le bouton « + Ajouter » est accessible depuis tous les écrans.
+**Mettre à jour mon montant** (accueil, Dépenses, Réglages) : pour qui ne note pas tout, on dit juste combien il reste (ou on part du solde bancaire moins ce qui n'est pas encore parti) ; l'appli repart de ce montant à aujourd'hui (`openingForTarget`) et prévoit les mois suivants.
+
+**Réglages** (pied de page) : paie, budget du quotidien, report d'un mois sur l'autre, mon montant, compte (déconnexion, suppression). Le bouton « + Ajouter » est accessible depuis tous les écrans.
 
 **Vocabulaire** : des mots simples, jamais de jargon. Dire « dépenses fixes », « enveloppes », « budget du quotidien », « argent en plus », « ce qu'il te restait », « point de départ » ; pas « charges », « pockets », « provision », « rentrées », « report », « situation de départ ».
 

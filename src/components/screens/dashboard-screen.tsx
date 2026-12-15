@@ -17,7 +17,7 @@ import {
 import { useBudget } from "@/lib/store/budget-store";
 import { useMonthBudget } from "@/lib/store/use-month-budget";
 import { AnimatedAmount } from "../animated-amount";
-import { useQuickAdd } from "../app-shell";
+import { useQuickAdd, useRecalibrate } from "../app-shell";
 import { Onboarding } from "../onboarding";
 import { ProjectionChart } from "../projection-chart";
 import { MovementRow, useMovements } from "../spend";
@@ -70,6 +70,7 @@ function daysLeft(month: string, thisMonth: string, today: string, payday: numbe
 function Hero({ budget }: { budget: MonthBudget }) {
   const { data, thisMonth, today } = useBudget();
   const openQuickAdd = useQuickAdd();
+  const openRecalibrate = useRecalibrate();
   const left = leftToSpend(budget);
   const over = left < 0;
   const { days, end } = daysLeft(budget.month, thisMonth, today, data.payday);
@@ -102,6 +103,11 @@ function Hero({ budget }: { budget: MonthBudget }) {
           J&apos;ai reçu de l&apos;argent
         </button>
       </div>
+      {budget.month === thisMonth && (
+        <button type="button" className="self-start text-sm font-medium underline underline-offset-4 opacity-90 hover:opacity-100" onClick={openRecalibrate}>
+          Ce n&apos;est pas le bon montant ? Mets-le à jour
+        </button>
+      )}
     </section>
   );
 }
@@ -155,9 +161,20 @@ function Alerts({ budget }: { budget: MonthBudget }) {
 
 /** Le calcul, en phrases : ce qui entre, ce qui sort, ce qui reste. */
 function Breakdown({ budget }: { budget: MonthBudget }) {
+  const { data } = useBudget();
+  const start = data.start?.month === budget.month ? data.start : null;
   const wishesNet = Math.max(0, budget.wishes - budget.vouchers);
   const rows: { label: string; note?: string; value: number; href: string }[] = [
-    ...(budget.opening !== null ? [{ label: "Ton point de départ", value: budget.opening, href: "/reglages" }] : []),
+    ...(budget.opening !== null
+      ? [
+          {
+            label: start ? `Ton montant au ${longDay(start.date)}` : "Ton montant de départ",
+            note: budget.pocketsAllocated > 0 || wishesNet > 0 ? "avant tes enveloppes et achats prévus" : undefined,
+            value: budget.opening,
+            href: "/reglages",
+          },
+        ]
+      : []),
     ...(budget.carryIn !== 0 ? [{ label: `Ce qu'il te restait en ${monthName(addMonths(budget.month, -1))}`, value: budget.carryIn, href: "/reglages" }] : []),
     ...(budget.opening === null && budget.income > 0 ? [{ label: "Ce que tu gagnes", value: budget.income, href: "/budget" }] : []),
     ...(budget.oneOffIncome > 0 ? [{ label: "Argent en plus", value: budget.oneOffIncome, href: "/depenses" }] : []),

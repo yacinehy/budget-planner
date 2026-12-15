@@ -273,6 +273,16 @@ export function leftToSpend(b: MonthBudget): Cents {
   return b.remaining + b.unexpectedCharged - b.unexpectedSpent;
 }
 
+/**
+ * Recaler le mois : « il me reste exactement `target` à dépenser, à cette date ».
+ * Renvoie le montant de départ à enregistrer pour que le chiffre affiché vaille `target` tout de suite
+ * (enveloppes, achats prévus et mouvements déjà notés ce jour-là compris), puis bouge avec ce qu'on note ensuite.
+ */
+export function openingForTarget(data: BudgetData, month: MonthKey, date: string, target: Cents): Cents {
+  const probe = computeMonth({ ...data, start: { month, date, amountCents: 0 } }, month);
+  return target - leftToSpend(probe);
+}
+
 /** Garde-fou : on ne remonte pas le report au-delà de 10 ans. */
 const MAX_CARRY_MONTHS = 120;
 

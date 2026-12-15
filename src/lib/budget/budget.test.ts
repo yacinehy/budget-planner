@@ -6,6 +6,7 @@ import {
   allocateVouchers,
   computeMonth,
   leftToSpend,
+  openingForTarget,
   formatEuros,
   lastDay,
   monthDiff,
@@ -490,5 +491,48 @@ describe("ce qu'on peut encore dépenser", () => {
     expect(leftToSpend(computeMonth(d(0), "2026-03"))).toBe(100000);
     expect(leftToSpend(computeMonth(d(2500), "2026-03"))).toBe(97500);
     expect(leftToSpend(computeMonth(d(15000), "2026-03"))).toBe(85000);
+  });
+});
+
+describe("recaler son montant", () => {
+  const data = base({
+    payday: 25,
+    contingencyMonthly: 10000,
+    carryFrom: "2026-12",
+    start: { month: "2026-12", date: "2026-11-29", amountCents: 82900 },
+    items: [
+      item({ id: "salaire", kind: "income", amount_cents: 150000 }),
+      item({ id: "loyer", kind: "expense", amount_cents: 60000 }),
+      item({ id: "weekend", kind: "pocket", amount_cents: 15000, start_month: "2026-12", end_month: "2026-12" }),
+    ],
+    wishes: [wish({ id: "casque", price_cents: 10000, status: "planned", target_month: "2026-12", spread_months: 1 })],
+    unexpected: [
+      { id: "avant", spent_on: "2026-12-10", label: "avant", amount_cents: 3000, category: "autre" },
+      { id: "aujourdhui", spent_on: "2026-12-15", label: "aujourd'hui", amount_cents: 2000, category: "autre" },
+    ],
+  });
+  const recalibrated = (target: number) => ({
+    ...data,
+    start: { month: "2026-12", date: "2026-12-15", amountCents: openingForTarget(data, "2026-12", "2026-12-15", target) },
+  });
+
+  it("affiche exactement le montant saisi, enveloppes, achats prévus et dépenses du jour compris", () => {
+    expect(leftToSpend(computeMonth(recalibrated(40000), "2026-12"))).toBe(40000);
+    expect(leftToSpend(computeMonth(recalibrated(0), "2026-12"))).toBe(0);
+  });
+
+  it("baisse ensuite avec ce qu'on note, et ignore ce qui précède le recalage", () => {
+    const d = recalibrated(40000);
+    const later = { ...d, unexpected: [...d.unexpected, { id: "demain", spent_on: "2026-12-16", label: "demain", amount_cents: 1500, category: "autre" }] };
+    expect(leftToSpend(computeMonth(later, "2026-12"))).toBe(38500);
+  });
+
+  it("repart de ce montant pour les mois suivants", () => {
+    const jan = computeMonth(recalibrated(40000), "2027-01");
+    expect(jan.carryIn).toBe(40000);
+  });
+
+  it("accepte un montant négatif (à découvert)", () => {
+    expect(leftToSpend(computeMonth(recalibrated(-5000), "2026-12"))).toBe(-5000);
   });
 });

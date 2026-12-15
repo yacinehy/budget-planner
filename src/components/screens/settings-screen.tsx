@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { addMonths, formatEuros, formatMonth } from "@/lib/budget";
+import { addMonths } from "@/lib/budget";
 import { useBudget } from "@/lib/store/budget-store";
 import { getSupabase } from "@/lib/supabase/client";
+import { useRecalibrate } from "../app-shell";
 import { DeleteAccount } from "../delete-account";
 import { PaydayPicker } from "../payday-picker";
-import { StartSetup } from "../start-setup";
 import { Card, MoneyField, ScreenHeader } from "../ui";
 
 const DATE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
@@ -119,25 +119,19 @@ function CarryCard() {
 
 function StartCard() {
   const { data } = useBudget();
-  const [editing, setEditing] = useState(false);
+  const openRecalibrate = useRecalibrate();
   const start = data.start;
 
   return (
-    <Card title="Point de départ">
-      {editing ? (
-        <StartSetup initial={start} onDone={() => setEditing(false)} />
-      ) : (
-        <>
-          <p className="text-sm text-ink-soft">
-            {start
-              ? `Ton premier mois est ${formatMonth(start.month)} : le ${DATE.format(new Date(`${start.date}T00:00:00Z`))}, il te restait ${formatEuros(start.amountCents)} pour le finir.`
-              : "Pas encore de point de départ."}
-          </p>
-          <button type="button" className="btn btn-ghost btn-sm mt-3" onClick={() => setEditing(true)}>
-            Corriger
-          </button>
-        </>
-      )}
+    <Card title="Mon montant">
+      <p className="text-sm text-ink-soft">
+        {start
+          ? `Tu l'as mis à jour le ${DATE.format(new Date(`${start.date}T00:00:00Z`))}. Si tu ne notes pas tout, redis simplement combien il te reste : l'appli repart de là.`
+          : "Pas encore de montant."}
+      </p>
+      <button type="button" className="btn btn-ghost btn-sm mt-3" onClick={openRecalibrate}>
+        Mettre à jour mon montant
+      </button>
     </Card>
   );
 }
